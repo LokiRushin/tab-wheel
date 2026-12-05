@@ -135,15 +135,25 @@ public class TabWheelPlugin extends Plugin
 		}
 		input.cancel();
 		controller.cancel();
-		clientThread.invoke(this::teardown);
+		// the instances being stopped, not whatever the fields hold when the client thread gets to it: after a quick
+		// off-and-on that would be the new ones, and the buttons the old hider hid would stay hidden
+		final WheelInput in = input;
+		final WheelController wc = controller;
+		final TabHider th = hider;
+		clientThread.invoke(() -> teardown(in, wc, th));
 	}
 
 	/** Drops any hold and shows the tab buttons again (client thread). */
 	void teardown()
 	{
-		input.cancel();
-		controller.cancel();
-		hider.restore();
+		teardown(input, controller, hider);
+	}
+
+	private void teardown(WheelInput in, WheelController wc, TabHider th)
+	{
+		in.cancel();
+		wc.cancel();
+		th.restore();
 		sprites.clear();
 	}
 
