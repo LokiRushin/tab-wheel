@@ -152,6 +152,7 @@ public class TabWheelPlugin extends Plugin
 	{
 		if (running)
 		{
+			input.tick(System.currentTimeMillis());
 			controller.onClientTick();
 			collectPanelIcons();
 		}
@@ -220,6 +221,10 @@ public class TabWheelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged e)
 	{
 		GameState s = e.getGameState();
+		if (s == GameState.LOADING)
+		{
+			return; // map load (region change, teleport): still in game, keep the hold
+		}
 		if (s != GameState.LOGGED_IN)
 		{
 			input.cancel();

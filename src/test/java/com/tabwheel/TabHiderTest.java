@@ -191,8 +191,32 @@ public class TabHiderTest
 		{
 			assertEquals(i == 2, hidden(STONES_161[i]));
 			assertFalse(hidden(ICONS_161[i]));
-			assertTrue(hidden(STONES_164[i])); // old layout's widgets never touched again
 		}
+	}
+
+	@Test
+	public void layoutChangeShowsTheOldLayoutsButtonsAgain()
+	{
+		hider.apply(true);
+		when(client.getTopLevelInterfaceId()).thenReturn(InterfaceID.TOPLEVEL_OSRS_STRETCH);
+		hider.apply(true);
+		// if the game reuses the old widgets when switching back, they must not stay hidden (and greyed) for good
+		for (int i = 0; i < 14; i++)
+		{
+			assertFalse(hidden(STONES_164[i]));
+			assertFalse(hidden(ICONS_164[i]));
+		}
+	}
+
+	@Test
+	public void rebuiltStoneTheGameHidIsNoLongerOurs()
+	{
+		hider.apply(true);
+		Widget fresh = widget(STONES_164[0]); // rebuilt (relog/hop, same top-level), and the game hides it
+		hiddenState.get(fresh)[0] = true;
+		hider.apply(true);
+		assertFalse(hider.hidden().contains(Tab.COMBAT));
+		assertFalse(new GameTabs(client).usable(Tab.COMBAT, hider.hidden()));
 	}
 
 	@Test

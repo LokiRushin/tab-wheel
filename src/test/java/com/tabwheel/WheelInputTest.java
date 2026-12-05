@@ -115,7 +115,12 @@ public class WheelInputTest
 	/** Real AWT fills the extended key code natively; Keybind matches on it, so the test events report it too. */
 	private KeyEvent key(int id, int code, char ch, int mods)
 	{
-		return new KeyEvent(canvas, id, 0, mods, code, ch)
+		return key(id, code, ch, mods, 0);
+	}
+
+	private KeyEvent key(int id, int code, char ch, int mods, long when)
+	{
+		return new KeyEvent(canvas, id, when, mods, code, ch)
 		{
 			@Override
 			public int getExtendedKeyCode()
@@ -256,6 +261,7 @@ public class WheelInputTest
 		KeyEvent r = key(KeyEvent.KEY_RELEASED, KeyEvent.VK_A, 'a', 0);
 		in.keyReleased(r);
 		assertTrue(r.isConsumed());
+		in.tick(1000);
 		assertEquals(List.of("begin 300,200", "moved 300,150", "end 300,150"), c.calls);
 	}
 
@@ -281,6 +287,7 @@ public class WheelInputTest
 		// Ctrl let go first: releasing A still ends the hold
 		KeyEvent r = key(KeyEvent.KEY_RELEASED, KeyEvent.VK_A, 'a', 0);
 		in.keyReleased(r);
+		in.tick(1000);
 		assertEquals(List.of("begin 0,0", "end 0,0"), c.calls);
 	}
 
@@ -293,7 +300,56 @@ public class WheelInputTest
 		in.keyPressed(again);
 		assertTrue(again.isConsumed());
 		in.keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0));
+		in.tick(1000);
 		assertEquals(List.of("begin 0,0", "end 0,0"), c.calls);
+	}
+
+	@Test
+	public void autoRepeatReleasePressPairsAreOneHold()
+	{
+		// X11 without detectable auto-repeat: release + press with the same timestamp, about every 33 ms
+		c.keybind = new Keybind(KeyEvent.VK_F5, 0);
+		in.keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1000));
+		for (long t = 1500; t < 2000; t += 33)
+		{
+			KeyEvent r = key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, t);
+			in.keyReleased(r);
+			assertTrue(r.isConsumed());
+			KeyEvent p = key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, t);
+			in.keyPressed(p);
+			assertTrue(p.isConsumed());
+			in.tick(t + 10);
+		}
+		in.keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 2100));
+		in.tick(2110);
+		assertEquals(List.of("begin 0,0"), c.calls);
+		in.tick(2200);
+		assertEquals(List.of("begin 0,0", "end 0,0"), c.calls);
+	}
+
+	@Test
+	public void keyReleaseEndsAtTheReleasePosition()
+	{
+		c.keybind = new Keybind(KeyEvent.VK_F5, 0);
+		in.mouseMoved(mouse(0, 100, 100));
+		in.keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1000));
+		in.mouseMoved(mouse(0, 150, 100));
+		in.keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1100));
+		in.tick(1200);
+		assertEquals(List.of("begin 100,100", "moved 150,100", "end 150,100"), c.calls);
+	}
+
+	@Test
+	public void cancelDropsPendingKeyRelease()
+	{
+		c.keybind = new Keybind(KeyEvent.VK_F5, 0);
+		in.keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1000));
+		in.keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1100));
+		in.cancel();
+		in.tick(1500);
+		assertEquals(List.of("begin 0,0"), c.calls);
+		in.keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1600));
+		assertEquals(List.of("begin 0,0", "begin 0,0"), c.calls);
 	}
 
 	@Test
@@ -306,6 +362,7 @@ public class WheelInputTest
 		KeyEvent r = key(KeyEvent.KEY_RELEASED, KeyEvent.VK_CONTROL, KeyEvent.CHAR_UNDEFINED, 0);
 		in.keyReleased(r);
 		assertFalse(r.isConsumed());
+		in.tick(1000);
 		assertEquals(List.of("begin 0,0", "end 0,0"), c.calls);
 	}
 
@@ -324,17 +381,20 @@ public class WheelInputTest
 	}
 
 	@Test
-	public void disabledDoesNothing()
+	public void disabledStartsNothingButStillSwallowsButtons()
 	{
 		c.enabled = false;
 		c.keybind = new Keybind(KeyEvent.VK_F5, 0);
-		MouseEvent p = mouse(4, 1, 1), q = mouse(5, 1, 1);
+		MouseEvent p = mouse(4, 1, 1), q = mouse(5, 1, 1), r = mouse(4, 1, 1);
 		in.mousePressed(p);
 		in.mousePressed(q);
+		in.mouseReleased(r);
 		KeyEvent k = key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0);
 		in.keyPressed(k);
-		verify(p, never()).consume();
-		verify(q, never()).consume();
+		// a side button must never reach the game as a click, even during a map load
+		verify(p).consume();
+		verify(q).consume();
+		verify(r).consume();
 		assertFalse(k.isConsumed());
 		assertTrue(c.calls.isEmpty());
 	}

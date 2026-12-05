@@ -12,7 +12,7 @@ import net.runelite.api.widgets.Widget;
  * of the side panel's background art). Client thread only, applied before every frame because the game builds these
  * widgets again (new objects, shown) whenever it rebuilds the top-level interface. Only widgets that were showing are
  * hidden and remembered; restore shows exactly those again, if they are still the game's current widgets.
- * A layout switch (new top-level) forgets the old set: those widgets are gone.
+ * A layout switch (new top-level) shows the old set again and starts a new one.
  */
 public final class TabHider
 {
@@ -39,9 +39,20 @@ public final class TabHider
 		int now = gameTabs.topLevel();
 		if (now != top)
 		{
+			// new layout: show what we hid on the old one (harmless if those widgets are gone, needed if the game
+			// reuses them when switching back), then start a fresh set
+			for (Widget w : ours.values())
+			{
+				if (w.isSelfHidden())
+				{
+					w.setHidden(false);
+				}
+			}
 			ours.clear();
 			top = now;
 		}
+		// forget widgets the game replaced (relog, hop): a rebuilt one the game hid itself is not ours
+		ours.entrySet().removeIf(e -> current(e.getKey()) != e.getValue());
 		if (!gameTabs.hideableLayout())
 		{
 			return;
@@ -55,6 +66,12 @@ public final class TabHider
 			}
 			hide(t.ordinal() * 2 + 1, gameTabs.icon(t));
 		}
+	}
+
+	private Widget current(int key)
+	{
+		Tab t = Tab.values()[key / 2];
+		return key % 2 == 0 ? gameTabs.stone(t) : gameTabs.icon(t);
 	}
 
 	private void hide(int key, Widget w)
@@ -94,10 +111,8 @@ public final class TabHider
 			{
 				break;
 			}
-			Tab t = Tab.values()[e.getKey() / 2];
-			Widget current = e.getKey() % 2 == 0 ? gameTabs.stone(t) : gameTabs.icon(t);
 			Widget w = e.getValue();
-			if (current == w && w.isSelfHidden())
+			if (current(e.getKey()) == w && w.isSelfHidden())
 			{
 				w.setHidden(false);
 			}

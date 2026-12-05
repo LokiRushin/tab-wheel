@@ -88,7 +88,8 @@ public final class WheelController implements WheelInput.Controller
 	/** Client thread, every client tick. */
 	public void onClientTick()
 	{
-		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+		GameState gs = client.getGameState();
+		boolean loggedIn = gs == GameState.LOGGED_IN || gs == GameState.LOADING; // a map load is still in game
 		int panel = gameTabs.openPanel();
 		history.onPanel(panel);
 		Set<Tab> ours = hiddenByUs;

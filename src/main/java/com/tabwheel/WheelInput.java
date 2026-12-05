@@ -12,7 +12,7 @@ import net.runelite.client.input.MouseAdapter;
  * MouseManager and KeyManager; runs on the AWT thread. Coordinates are the events' own, which are game (canvas)
  * pixels: Stretched Mode translates events in a listener that sits before every plugin's.
  *
- * The chosen mouse button's press, release and click are always consumed (unconsumed, the game would take a side
+ * The chosen mouse button's press, release and click are always consumed, even while no hold can start (map load) (unconsumed, the game would take a side
  * button for a left click). With "block unused side buttons" the other side button is swallowed too.
  * A key is consumed only when it starts the wheel, so a letter shortcut still types while chat is taking typing.
  */
@@ -44,6 +44,10 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 
 	/** A bare move this long after the press, after a drag was seen, means the release was lost. */
 	static final long LOST_AFTER_MS = 300;
+	/** A key release this old with no press after it is a real release (auto-repeat pairs come back to back). */
+	static final long REPEAT_GAP_MS = 30;
+	/** Client ticks (20 ms) after which a pending key release counts as real whatever the event clock says. */
+	static final int MAX_PENDING_TICKS = 3;
 
 	private final Controller c;
 
@@ -54,6 +58,11 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	private boolean keyHeld;
 	private Keybind heldKey;
 	private boolean swallowTyped;
+	private boolean pendingRelease;
+	private long pendingWhen;
+	private int pendingTicks;
+	private int pendingX;
+	private int pendingY;
 	private int lastX;
 	private int lastY;
 
@@ -69,6 +78,29 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 		keyHeld = false;
 		heldKey = null;
 		swallowTyped = false;
+		pendingRelease = false;
+	}
+
+	/**
+	 * Client tick: settles a key release that no auto-repeat press followed. Some systems (X11 without detectable
+	 * auto-repeat) send release + press pairs while a key is held, so a key release only ends the hold once no
+	 * press of the same key came right after it.
+	 */
+	public synchronized void tick(long nowMs)
+	{
+		if (!pendingRelease)
+		{
+			return;
+		}
+		pendingTicks++;
+		if (nowMs - pendingWhen >= REPEAT_GAP_MS || pendingTicks >= MAX_PENDING_TICKS)
+		{
+			pendingRelease = false;
+			keyHeld = false;
+			heldKey = null;
+			swallowTyped = false;
+			c.end(pendingX, pendingY);
+		}
 	}
 
 	// ------------------------------------------------------------------ mouse
@@ -87,16 +119,12 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	@Override
 	public synchronized MouseEvent mousePressed(MouseEvent e)
 	{
-		if (!c.enabled())
-		{
-			return e;
-		}
 		int b = e.getButton();
 		int chosen = chosen();
 		if (chosen != 0 && b == chosen)
 		{
 			e.consume();
-			if (keyHeld)
+			if (keyHeld || !c.enabled())
 			{
 				return e;
 			}
@@ -123,10 +151,6 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	@Override
 	public synchronized MouseEvent mouseReleased(MouseEvent e)
 	{
-		if (!c.enabled())
-		{
-			return e;
-		}
 		int b = e.getButton();
 		int chosen = chosen();
 		if (chosen != 0 && b == chosen)
@@ -150,10 +174,6 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	@Override
 	public synchronized MouseEvent mouseClicked(MouseEvent e)
 	{
-		if (!c.enabled())
-		{
-			return e;
-		}
 		int b = e.getButton();
 		int chosen = chosen();
 		if ((chosen != 0 && b == chosen) || blocked(b))
@@ -237,10 +257,14 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 		Keybind kb = c.keybind();
 		if (keyHeld)
 		{
-			// auto-repeat of the held key: one hold is one gesture
-			if (releases(heldKey, e) && !isModifierKey(e.getExtendedKeyCode()))
+			// auto-repeat of the held key (alone, or after a release): one hold is one gesture
+			if (releases(heldKey, e))
 			{
-				e.consume();
+				pendingRelease = false;
+				if (!isModifierKey(e.getExtendedKeyCode()))
+				{
+					e.consume();
+				}
 			}
 			return;
 		}
@@ -284,13 +308,18 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 		{
 			return;
 		}
-		keyHeld = false;
-		heldKey = null;
-		swallowTyped = false;
 		if (!isModifierKey(e.getExtendedKeyCode()))
 		{
 			e.consume();
 		}
-		c.end(lastX, lastY);
+		if (!pendingRelease)
+		{
+			// settled by tick() unless an auto-repeat press follows
+			pendingRelease = true;
+			pendingWhen = e.getWhen();
+			pendingTicks = 0;
+			pendingX = lastX;
+			pendingY = lastY;
+		}
 	}
 }

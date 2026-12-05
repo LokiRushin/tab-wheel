@@ -282,6 +282,9 @@ public class WheelControllerTest
 	public void notLoggedInDisables()
 	{
 		assertTrue(wc.enabled());
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		wc.onClientTick();
+		assertTrue("a map load is still in game", wc.enabled());
 		when(client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
 		wc.onClientTick();
 		assertFalse(wc.enabled());
