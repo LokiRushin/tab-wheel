@@ -82,7 +82,7 @@ public final class WheelPainter
 				g.fill(sector(c, i * step, span, FACE_IN * s, FACE_OUT * s));
 			}
 		}
-		g.setColor(new Color(0x60161619, true)); // greyed (the game does not offer this tab now)
+		g.setColor(new Color(0xe0101114, true)); // greyed, darker (the game does not offer this tab now)
 		for (int i = 0; i < n; i++)
 		{
 			if (!v.usable[i])
