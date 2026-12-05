@@ -294,7 +294,8 @@ public final class WheelController implements WheelInput.Controller
 		}
 		else
 		{
-			r = (int) Math.round(POINTER_RADIUS * config.size() / 100.0);
+			// the settings panel keeps this in 60..160; a hand-edited or damaged profile value must not break the wheel
+			r = (int) Math.round(POINTER_RADIUS * clamp(config.size(), 60, 160) / 100.0);
 			cx = clamp(px, r, sn.canvasW - r);
 			cy = clamp(py, r, sn.canvasH - r);
 		}

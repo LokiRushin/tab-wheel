@@ -219,6 +219,36 @@ public class WheelControllerTest
 	}
 
 	@Test
+	public void sizeOutsideItsRangeIsClamped()
+	{
+		// a hand-edited or damaged profile value: the settings panel only allows 60..160
+		size = -500;
+		wc.begin(400, 250);
+		now = 100;
+		assertEquals(47, wc.view().radius); // as size 60
+		wc.cancel();
+		size = 100000;
+		wc.begin(400, 250);
+		now = 200;
+		assertEquals(125, wc.view().radius); // as size 160
+	}
+
+	@Test
+	public void wheelOfAnyRadiusPaintsWithoutError()
+	{
+		List<Tab> slices = List.of(Tab.COMBAT, Tab.SKILLS, Tab.QUESTS);
+		boolean[] usable = {true, true, true};
+		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics2D g = img.createGraphics();
+		for (int r : new int[]{-400, -4, 0, 1})
+		{
+			WheelView v = new WheelView(32, 32, r, slices, usable, 0, null);
+			new WheelPainter().paint(g, v, v.radius / WheelPainter.OUTER, 0.9f, java.awt.Color.RED, t -> null, null);
+		}
+		g.dispose();
+	}
+
+	@Test
 	public void keyRepeatDoesNotRestart()
 	{
 		wc.begin(100, 100);

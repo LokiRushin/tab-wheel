@@ -34,9 +34,9 @@ public final class WheelPainter
 		Function<Tab, BufferedImage> icons, Font font)
 	{
 		int n = v.slices.size();
-		if (n == 0)
+		if (n == 0 || !(scale > 0))
 		{
-			return;
+			return; // nothing to draw (a zero or negative radius would also ask for an image of no size, an error every frame)
 		}
 		double outer = OUTER * scale;
 		int half = (int) Math.ceil(outer) + PAD;
