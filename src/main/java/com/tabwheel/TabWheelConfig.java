@@ -4,6 +4,7 @@ import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Keybind;
 import net.runelite.client.config.Range;
 import net.runelite.client.config.Units;
@@ -12,6 +13,19 @@ import net.runelite.client.config.Units;
 public interface TabWheelConfig extends Config
 {
 	String GROUP = "tabwheel";
+
+	/** Key of the tick box for one tab ("show_combat"); kept in step with {@link #order()} by the plugin. */
+	static String showKey(Tab t)
+	{
+		return "show_" + t.key();
+	}
+
+	@ConfigSection(
+		name = "Tabs on the wheel",
+		description = "Tick the tabs you want on the wheel. Their order (clockwise from the top) is set in the Tab Wheel side panel: the ring icon in RuneLite's side bar.",
+		position = 20
+	)
+	String tabsSection = "tabs";
 
 	@ConfigItem(
 		keyName = "shortcutKey",
@@ -125,5 +139,173 @@ public interface TabWheelConfig extends Config
 	default String order()
 	{
 		return WheelOrder.DEFAULT;
+	}
+
+	@ConfigItem(
+		keyName = "show_combat",
+		name = "Combat",
+		description = "Put the Combat tab on the wheel.",
+		section = tabsSection,
+		position = 21
+	)
+	default boolean showCombat()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_skills",
+		name = "Skills",
+		description = "Put the Skills tab on the wheel.",
+		section = tabsSection,
+		position = 22
+	)
+	default boolean showSkills()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_quests",
+		name = "Quests",
+		description = "Put the Quests tab on the wheel.",
+		section = tabsSection,
+		position = 23
+	)
+	default boolean showQuests()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_inventory",
+		name = "Inventory",
+		description = "Put the Inventory tab on the wheel.",
+		section = tabsSection,
+		position = 24
+	)
+	default boolean showInventory()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_equipment",
+		name = "Equipment",
+		description = "Put the Equipment tab on the wheel.",
+		section = tabsSection,
+		position = 25
+	)
+	default boolean showEquipment()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_prayer",
+		name = "Prayer",
+		description = "Put the Prayer tab on the wheel.",
+		section = tabsSection,
+		position = 26
+	)
+	default boolean showPrayer()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_magic",
+		name = "Magic",
+		description = "Put the Magic tab on the wheel.",
+		section = tabsSection,
+		position = 27
+	)
+	default boolean showMagic()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_clan",
+		name = "Clan",
+		description = "Put the Clan tab on the wheel.",
+		section = tabsSection,
+		position = 28
+	)
+	default boolean showClan()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_account",
+		name = "Account",
+		description = "Put the Account tab on the wheel.",
+		section = tabsSection,
+		position = 29
+	)
+	default boolean showAccount()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_friends",
+		name = "Friends",
+		description = "Put the Friends tab on the wheel.",
+		section = tabsSection,
+		position = 30
+	)
+	default boolean showFriends()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_logout",
+		name = "Logout",
+		description = "Put the Logout tab on the wheel.",
+		section = tabsSection,
+		position = 31
+	)
+	default boolean showLogout()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_settings",
+		name = "Settings",
+		description = "Put the Settings tab on the wheel.",
+		section = tabsSection,
+		position = 32
+	)
+	default boolean showSettings()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_emotes",
+		name = "Emotes",
+		description = "Put the Emotes tab on the wheel.",
+		section = tabsSection,
+		position = 33
+	)
+	default boolean showEmotes()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "show_music",
+		name = "Music",
+		description = "Put the Music tab on the wheel.",
+		section = tabsSection,
+		position = 34
+	)
+	default boolean showMusic()
+	{
+		return true;
 	}
 }

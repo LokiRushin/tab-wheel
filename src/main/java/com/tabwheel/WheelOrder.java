@@ -116,6 +116,28 @@ public final class WheelOrder
 		return sb.toString();
 	}
 
+	/**
+	 * The order string with one tab switched on or off, its place in the order kept (the settings tick boxes).
+	 * Returns the string unchanged when the tab already has that state.
+	 */
+	public static String withTab(String order, Tab tab, boolean on)
+	{
+		List<Entry> list = new ArrayList<>(parse(order));
+		for (int i = 0; i < list.size(); i++)
+		{
+			Entry e = list.get(i);
+			if (e.tab == tab)
+			{
+				if (e.on == on)
+				{
+					return order;
+				}
+				list.set(i, new Entry(tab, on));
+			}
+		}
+		return format(list);
+	}
+
 	public static List<Tab> enabled(List<Entry> entries)
 	{
 		List<Tab> out = new ArrayList<>();

@@ -110,6 +110,7 @@ public class TabWheelPlugin extends Plugin
 		overlayManager.add(overlay);
 		panel = new TabWheelPanel(configManager, panelIcons::get);
 		panel.reload(config.order());
+		syncTickBoxes(config.order());
 		navButton = NavigationButton.builder()
 			.tooltip("Tab Wheel")
 			.icon(TabWheelPanel.ringIcon())
@@ -248,6 +249,23 @@ public class TabWheelPlugin extends Plugin
 		sideButtonHint();
 	}
 
+	/**
+	 * Makes the settings tick boxes ("Tabs on the wheel") show what the order string says. Writes only boxes that
+	 * differ, so the change events this causes come back as no-ops.
+	 */
+	private void syncTickBoxes(String order)
+	{
+		for (WheelOrder.Entry en : WheelOrder.parse(order))
+		{
+			String k = TabWheelConfig.showKey(en.tab);
+			Boolean cur = configManager.getConfiguration(TabWheelConfig.GROUP, k, Boolean.class);
+			if (cur == null || cur != en.on)
+			{
+				configManager.setConfiguration(TabWheelConfig.GROUP, k, en.on);
+			}
+		}
+	}
+
 	@Subscribe
 	public void onConfigChanged(ConfigChanged e)
 	{
@@ -258,6 +276,21 @@ public class TabWheelPlugin extends Plugin
 			{
 				String order = config.order();
 				SwingUtilities.invokeLater(() -> panel.reload(order));
+				syncTickBoxes(order);
+			}
+			else if (e.getKey().startsWith("show_"))
+			{
+				// a tick box in the settings: switch that tab in the order string (its place is kept)
+				Tab t = Tab.byKey(e.getKey().substring("show_".length()));
+				if (t != null && e.getNewValue() != null)
+				{
+					String order = config.order();
+					String next = WheelOrder.withTab(order, t, Boolean.parseBoolean(e.getNewValue()));
+					if (!next.equals(order))
+					{
+						configManager.setConfiguration(TabWheelConfig.GROUP, "order", next);
+					}
+				}
 			}
 			else if ("showPanelButton".equals(e.getKey()))
 			{

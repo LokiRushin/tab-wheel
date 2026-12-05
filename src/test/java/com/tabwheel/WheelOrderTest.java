@@ -36,6 +36,20 @@ public class WheelOrderTest
 	}
 
 	@Test
+	public void withTabKeepsPlace()
+	{
+		String s = "combat,skills,-inventory,-prayer";
+		String on = WheelOrder.withTab(s, Tab.PRAYER, true);
+		assertEquals(Tab.PRAYER, WheelOrder.parse(on).get(3).tab);
+		assertTrue(WheelOrder.parse(on).get(3).on);
+		String off = WheelOrder.withTab(on, Tab.SKILLS, false);
+		assertEquals(Arrays.asList(Tab.COMBAT, Tab.PRAYER), WheelOrder.enabled(WheelOrder.parse(off)).subList(0, 2));
+		assertTrue(s == WheelOrder.withTab(s, Tab.COMBAT, true));   // already on: same string, no write
+		// a tab the string did not list (added at the end, off) can be switched on
+		assertTrue(WheelOrder.enabled(WheelOrder.parse(WheelOrder.withTab(s, Tab.MUSIC, true))).contains(Tab.MUSIC));
+	}
+
+	@Test
 	public void garbageDropped()
 	{
 		List<WheelOrder.Entry> e = WheelOrder.parse("music,bogus,music,-combat");

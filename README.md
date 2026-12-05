@@ -24,6 +24,8 @@ Choose which tabs are on the wheel and their order in the plugin's side panel.
 - **Hide tab buttons**: hides the game's tab buttons (fixed layout: only the icons can be hidden).
 - **Wheel size**, **Opacity**, **Highlight colour**.
 - **Show side-panel button**: the Tab Wheel panel where you tick tabs on or off and order them with the arrows.
+- **Tabs on the wheel**: one tick box per tab, the same choice as the side panel's tick boxes (they stay in step).
+  A tab ticked back on keeps its old place. The order itself is set in the side panel.
 
 ### Side mouse buttons
 
