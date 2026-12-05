@@ -4,7 +4,9 @@ import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.inject.Inject;
+import javax.swing.SwingUtilities;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -25,7 +27,9 @@ import net.runelite.client.input.KeyManager;
 import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +73,12 @@ public class TabWheelPlugin extends Plugin
 	@Inject
 	private ChatMessageManager chatMessageManager;
 
+	@Inject
+	private ConfigManager configManager;
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
 	GameTabs gameTabs;
 	WheelController controller;
 	WheelInput input;
@@ -78,6 +88,12 @@ public class TabWheelPlugin extends Plugin
 	private boolean hintShown;
 	/** sprite id -> trimmed sprite; client thread only. */
 	private final Map<Integer, BufferedImage> sprites = new HashMap<>();
+	/** Last icon seen per tab, for the side panel (read on the Swing thread). */
+	private final Map<Tab, BufferedImage> panelIcons = new ConcurrentHashMap<>();
+	private TabWheelPanel panel;
+	private NavigationButton navButton;
+	private boolean navShown;
+	private int iconCheckIn;
 
 	@Override
 	protected void startUp()
@@ -92,6 +108,16 @@ public class TabWheelPlugin extends Plugin
 		mouseManager.registerMouseListener(input);
 		keyManager.registerKeyListener(input);
 		overlayManager.add(overlay);
+		panel = new TabWheelPanel(configManager, panelIcons::get);
+		panel.reload(config.order());
+		navButton = NavigationButton.builder()
+			.tooltip("Tab Wheel")
+			.icon(TabWheelPanel.ringIcon())
+			.priority(10)
+			.panel(panel)
+			.build();
+		navShown = false;
+		updateNavButton();
 		log.info("Tab Wheel started");
 	}
 
@@ -102,6 +128,11 @@ public class TabWheelPlugin extends Plugin
 		mouseManager.unregisterMouseListener(input);
 		keyManager.unregisterKeyListener(input);
 		overlayManager.remove(overlay);
+		if (navShown)
+		{
+			clientToolbar.removeNavigation(navButton);
+			navShown = false;
+		}
 		input.cancel();
 		controller.cancel();
 		clientThread.invoke(this::teardown);
@@ -122,7 +153,47 @@ public class TabWheelPlugin extends Plugin
 		if (running)
 		{
 			controller.onClientTick();
+			collectPanelIcons();
 		}
+	}
+
+	/** Every ~2 s until all 14 are known: copy the game's tab icons for the side panel. */
+	private void collectPanelIcons()
+	{
+		if (panelIcons.size() == Tab.values().length || --iconCheckIn > 0 || client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		iconCheckIn = 100;
+		int before = panelIcons.size();
+		for (Tab t : Tab.values())
+		{
+			BufferedImage b = icon(t);
+			if (b != null)
+			{
+				panelIcons.put(t, b);
+			}
+		}
+		if (panelIcons.size() != before)
+		{
+			String order = config.order();
+			SwingUtilities.invokeLater(() -> panel.reload(order));
+		}
+	}
+
+	/** Swing thread: show or hide the side-bar button per the setting. */
+	private void updateNavButton()
+	{
+		boolean want = running && config.showPanelButton();
+		if (want && !navShown)
+		{
+			clientToolbar.addNavigation(navButton);
+		}
+		else if (!want && navShown)
+		{
+			clientToolbar.removeNavigation(navButton);
+		}
+		navShown = want;
 	}
 
 	@Subscribe
@@ -168,7 +239,16 @@ public class TabWheelPlugin extends Plugin
 		if (TabWheelConfig.GROUP.equals(e.getGroup()))
 		{
 			controller.reload();
-			if ("mouseButton".equals(e.getKey()))
+			if ("order".equals(e.getKey()))
+			{
+				String order = config.order();
+				SwingUtilities.invokeLater(() -> panel.reload(order));
+			}
+			else if ("showPanelButton".equals(e.getKey()))
+			{
+				SwingUtilities.invokeLater(this::updateNavButton);
+			}
+			else if ("mouseButton".equals(e.getKey()))
 			{
 				input.cancel();
 				controller.cancel();
