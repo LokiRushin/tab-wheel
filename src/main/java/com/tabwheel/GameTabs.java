@@ -148,18 +148,18 @@ public final class GameTabs
 	/** Components of a top-level interface that are looked at for those rows (the side menu sits well below this). */
 	static final int MAX_COMPONENT = 128;
 
-	/**
-	 * The component number of the stone-row background at index {@code i} of the current top-level, if it is one: a
-	 * plain picture (no children) showing a tab-row sprite. Resizable layouts only; in fixed mode the rows are part
-	 * of the side panel's frame art and stay. Matched by sprite id, so resource packs and future layout changes that
-	 * keep the game's sprites are covered.
-	 */
 	/** Component {@code i} of the current top-level, whatever it is. */
 	public Widget component(int i)
 	{
 		return client.getWidget(client.getTopLevelInterfaceId() << 16 | i);
 	}
 
+	/**
+	 * The stone-row background at component {@code i} of the current top-level, if it is one: a
+	 * plain picture (no children) showing a tab-row sprite. Resizable layouts only; in fixed mode the rows are part
+	 * of the side panel's frame art and stay. Matched by sprite id, so resource packs and future layout changes that
+	 * keep the game's sprites are covered.
+	 */
 	public Widget stoneRow(int i)
 	{
 		int top = client.getTopLevelInterfaceId();
@@ -168,7 +168,7 @@ public final class GameTabs
 			return null;
 		}
 		Widget w = client.getWidget(top << 16 | i);
-		if (w == null || w.getType() != WidgetType.GRAPHIC)
+		if (w == null || w.isSelfHidden() || w.getType() != WidgetType.GRAPHIC)
 		{
 			return null;
 		}
