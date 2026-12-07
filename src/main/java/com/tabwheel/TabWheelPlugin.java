@@ -83,6 +83,7 @@ public class TabWheelPlugin extends Plugin
 	WheelController controller;
 	WheelInput input;
 	TabHider hider;
+	ChatFold chatFold;
 	private WheelOverlay overlay;
 	private volatile boolean running;
 	private boolean hintShown;
@@ -98,16 +99,26 @@ public class TabWheelPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		gameTabs = new GameTabs(client);
+		if (chatFold == null)
+		{
+			gameTabs = new GameTabs(client);
+			// Keep track of shifted widgets if startup races the previous client-thread cleanup.
+			chatFold = new ChatFold(client, gameTabs,
+				folded -> configManager.setConfiguration(TabWheelConfig.GROUP, TabWheelConfig.CHAT_FOLDED, folded));
+		}
 		controller = new WheelController(client, clientThread, config, gameTabs, new TabHistory(), System::currentTimeMillis);
 		input = new WheelInput(controller);
 		hider = new TabHider(gameTabs);
+		chatFold.setFolded(config.chatFolded());
+		chatFold.setEnabled(config.chatFold());
 		overlay = new WheelOverlay(controller, config, this::icon, FontManager::getRunescapeBoldFont);
 		hintShown = false;
 		running = true;
 		mouseManager.registerMouseListener(input);
+		mouseManager.registerMouseListener(chatFold.mouseListener());
 		keyManager.registerKeyListener(input);
 		overlayManager.add(overlay);
+		overlayManager.add(chatFold);
 		panel = new TabWheelPanel(configManager, panelIcons::get);
 		panel.reload(config.order());
 		syncTickBoxes(config.order());
@@ -126,9 +137,13 @@ public class TabWheelPlugin extends Plugin
 	protected void shutDown()
 	{
 		running = false;
+		final ChatFold fold = chatFold;
+		fold.setEnabled(false);
 		mouseManager.unregisterMouseListener(input);
+		mouseManager.unregisterMouseListener(fold.mouseListener());
 		keyManager.unregisterKeyListener(input);
 		overlayManager.remove(overlay);
+		overlayManager.remove(fold);
 		if (navShown)
 		{
 			clientToolbar.removeNavigation(navButton);
@@ -141,20 +156,21 @@ public class TabWheelPlugin extends Plugin
 		final WheelInput in = input;
 		final WheelController wc = controller;
 		final TabHider th = hider;
-		clientThread.invoke(() -> teardown(in, wc, th));
+		clientThread.invoke(() -> teardown(in, wc, th, fold));
 	}
 
-	/** Drops any hold and shows the tab buttons again (client thread). */
+	/** Drops any hold and shows the tab and chat buttons again (client thread). */
 	void teardown()
 	{
-		teardown(input, controller, hider);
+		teardown(input, controller, hider, chatFold);
 	}
 
-	private void teardown(WheelInput in, WheelController wc, TabHider th)
+	private void teardown(WheelInput in, WheelController wc, TabHider th, ChatFold fold)
 	{
 		in.cancel();
 		wc.cancel();
 		th.restore();
+		fold.restore();
 		sprites.clear();
 	}
 
@@ -215,6 +231,7 @@ public class TabWheelPlugin extends Plugin
 		{
 			hider.apply(config.hideTabButtons());
 			controller.setHiddenByUs(hider.hidden());
+			chatFold.apply();
 		}
 	}
 
@@ -232,6 +249,10 @@ public class TabWheelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged e)
 	{
 		GameState s = e.getGameState();
+		if (running && s != GameState.LOGGED_IN)
+		{
+			chatFold.restore();
+		}
 		if (s == GameState.LOADING)
 		{
 			return; // map load (region change, teleport): still in game, keep the hold
@@ -271,6 +292,22 @@ public class TabWheelPlugin extends Plugin
 	{
 		if (TabWheelConfig.GROUP.equals(e.getGroup()))
 		{
+			if (TabWheelConfig.CHAT_FOLD.equals(e.getKey()))
+			{
+				ChatFold fold = chatFold;
+				boolean enabled = config.chatFold();
+				fold.setEnabled(enabled);
+				if (!enabled)
+				{
+					clientThread.invoke(fold::restore);
+				}
+				return;
+			}
+			if (TabWheelConfig.CHAT_FOLDED.equals(e.getKey()))
+			{
+				chatFold.setFolded(config.chatFolded());
+				return;
+			}
 			controller.reload();
 			if ("order".equals(e.getKey()))
 			{

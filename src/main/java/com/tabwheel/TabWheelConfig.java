@@ -13,6 +13,8 @@ import net.runelite.client.config.Units;
 public interface TabWheelConfig extends Config
 {
 	String GROUP = "tabwheel";
+	String CHAT_FOLD = "chatFold";
+	String CHAT_FOLDED = "chatFolded";
 
 	/** Key of the tick box for one tab ("show_combat"); kept in step with {@link #order()} by the plugin. */
 	static String showKey(Tab t)
@@ -26,6 +28,13 @@ public interface TabWheelConfig extends Config
 		position = 20
 	)
 	String tabsSection = "tabs";
+
+	@ConfigSection(
+		name = "Chat buttons",
+		description = "Show or hide the filter buttons below the chatbox.",
+		position = 40
+	)
+	String chatSection = "chatButtons";
 
 	@ConfigItem(
 		keyName = "shortcutKey",
@@ -128,6 +137,30 @@ public interface TabWheelConfig extends Config
 	default boolean showPanelButton()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = CHAT_FOLD,
+		name = "Fold chat buttons",
+		description = "Add a small button at the bottom left to hide or bring back the chat filter buttons.",
+		section = chatSection,
+		position = 1
+	)
+	default boolean chatFold()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = CHAT_FOLDED,
+		name = "",
+		description = "",
+		section = chatSection,
+		hidden = true
+	)
+	default boolean chatFolded()
+	{
+		return false;
 	}
 
 	@ConfigItem(

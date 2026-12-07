@@ -28,6 +28,11 @@ Choose which tabs are on the wheel and their order in the plugin's side panel.
 - **Tabs on the wheel**: one tick box per tab, the same choice as the side panel's tick boxes (they stay in step).
   A tab ticked back on keeps its old place. The order itself is set in the side panel.
 
+### Chat buttons
+
+Turn on **Fold chat buttons** to add a small button at the bottom left of the chatbox. Click it to hide or bring
+back the chat filters and Report button. Tab Wheel remembers whether the row was folded.
+
 ### Side mouse buttons
 
 RuneLite's **Block extra mouse buttons** setting (on by default) stops side buttons before any plugin sees them.
