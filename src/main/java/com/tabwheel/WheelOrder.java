@@ -116,6 +116,20 @@ public final class WheelOrder
 		return sb.toString();
 	}
 
+	/** Moves an entry to its final index in a copy, or returns the original list for a no-op. */
+	static List<Entry> move(List<Entry> entries, int from, int to)
+	{
+		int size = entries.size();
+		if (from == to || from < 0 || from >= size || to < 0 || to >= size)
+		{
+			return entries;
+		}
+		List<Entry> reordered = new ArrayList<>(entries);
+		Entry entry = reordered.remove(from);
+		reordered.add(to, entry);
+		return reordered;
+	}
+
 	/**
 	 * The order string with one tab switched on or off, its place in the order kept (the settings tick boxes).
 	 * Returns the string unchanged when the tab already has that state.

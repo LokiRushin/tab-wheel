@@ -2,6 +2,7 @@ package com.tabwheel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
@@ -10,6 +11,48 @@ import org.junit.Test;
 
 public class WheelOrderTest
 {
+	private final List<WheelOrder.Entry> order = WheelOrder.parse("combat,skills,-quests,inventory").subList(0, 4);
+
+	@Test
+	public void moveUp()
+	{
+		assertEquals("combat,-quests,skills,inventory", WheelOrder.format(WheelOrder.move(order, 2, 1)));
+		assertEquals("combat,skills,-quests,inventory", WheelOrder.format(order));
+	}
+
+	@Test
+	public void moveDown()
+	{
+		assertEquals("combat,-quests,skills,inventory", WheelOrder.format(WheelOrder.move(order, 1, 2)));
+	}
+
+	@Test
+	public void moveToFirst()
+	{
+		assertEquals("inventory,combat,skills,-quests", WheelOrder.format(WheelOrder.move(order, 3, 0)));
+	}
+
+	@Test
+	public void moveToLast()
+	{
+		assertEquals("skills,-quests,inventory,combat", WheelOrder.format(WheelOrder.move(order, 0, 3)));
+	}
+
+	@Test
+	public void moveInPlaceReturnsOriginal()
+	{
+		assertSame(order, WheelOrder.move(order, 2, 2));
+	}
+
+	@Test
+	public void moveOutOfRangeReturnsOriginal()
+	{
+		assertSame(order, WheelOrder.move(order, -1, 1));
+		assertSame(order, WheelOrder.move(order, 1, -1));
+		assertSame(order, WheelOrder.move(order, 4, 1));
+		assertSame(order, WheelOrder.move(order, 1, 4));
+	}
+
 	@Test
 	public void defaultHasAll14InGameOrder()
 	{
