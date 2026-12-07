@@ -146,6 +146,26 @@ public class WheelInputTest
 	}
 
 	@Test
+	public void linuxSideButtonNumbersWork()
+	{
+		// Linux (X11 / Xwayland): the back side button arrives as AWT button 6, forward as 7
+		MouseEvent p = mouse(6, 100, 110);
+		in.mousePressed(p);
+		verify(p).consume();
+		MouseEvent r = mouse(6, 150, 110);
+		in.mouseReleased(r);
+		verify(r).consume();
+		MouseEvent k = mouse(6, 150, 110);
+		in.mouseClicked(k);
+		verify(k).consume();
+		assertEquals(List.of("begin 100,110", "end 150,110"), c.calls);
+		MouseEvent f = mouse(7, 1, 1);
+		in.mousePressed(f);
+		verify(f).consume(); // the unused side button (forward) is blocked the same way
+		assertEquals(2, c.calls.size());
+	}
+
+	@Test
 	public void unusedSideButtonBlocked()
 	{
 		MouseEvent p = mouse(5, 1, 1), r = mouse(5, 1, 1), k = mouse(5, 1, 1);

@@ -105,23 +105,22 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 
 	// ------------------------------------------------------------------ mouse
 
-	private int chosen()
+	private boolean chosen(int button)
 	{
 		MouseButton b = c.mouseButton();
-		return b == null ? 0 : b.code();
+		return b != null && b.matches(button);
 	}
 
 	private boolean blocked(int button)
 	{
-		return (button == 4 || button == 5) && c.blockUnusedSideButtons();
+		return MouseButton.side(button) && c.blockUnusedSideButtons();
 	}
 
 	@Override
 	public synchronized MouseEvent mousePressed(MouseEvent e)
 	{
 		int b = e.getButton();
-		int chosen = chosen();
-		if (chosen != 0 && b == chosen)
+		if (chosen(b))
 		{
 			e.consume();
 			if (keyHeld || !c.enabled())
@@ -152,8 +151,7 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	public synchronized MouseEvent mouseReleased(MouseEvent e)
 	{
 		int b = e.getButton();
-		int chosen = chosen();
-		if (chosen != 0 && b == chosen)
+		if (chosen(b))
 		{
 			e.consume();
 			if (mouseHeld)
@@ -175,8 +173,7 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	public synchronized MouseEvent mouseClicked(MouseEvent e)
 	{
 		int b = e.getButton();
-		int chosen = chosen();
-		if ((chosen != 0 && b == chosen) || blocked(b))
+		if (chosen(b) || blocked(b))
 		{
 			e.consume();
 		}
