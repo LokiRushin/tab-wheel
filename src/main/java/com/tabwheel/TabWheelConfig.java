@@ -74,7 +74,7 @@ public interface TabWheelConfig extends Config
 	@ConfigItem(
 		keyName = "hideTabButtons",
 		name = "Hide tab buttons",
-		description = "Hide the game's tab buttons. Fixed layout: only the icons can be hidden.",
+		description = "Hide the game's tab buttons, with the row of stones behind them. Fixed layout: only the icons can be hidden.",
 		position = 5
 	)
 	default boolean hideTabButtons()

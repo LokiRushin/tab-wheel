@@ -8,8 +8,8 @@ import java.util.Set;
 import net.runelite.api.widgets.Widget;
 
 /**
- * Optional "Hide tab buttons": hides the game's tab stones and icons (fixed layout: icons only, the stones are part
- * of the side panel's background art). Client thread only, applied before every frame because the game builds these
+ * Optional "Hide tab buttons": hides the game's tab stones and icons, and in the resizable layouts also the two rows
+ * of empty stones drawn under them (fixed layout: icons only, the stones are part of the side panel's background art). Client thread only, applied before every frame because the game builds these
  * widgets again (new objects, shown) whenever it rebuilds the top-level interface. Only widgets that were showing are
  * hidden and remembered; restore shows exactly those again, if they are still the game's current widgets.
  * A layout switch (new top-level) shows the old set again and starts a new one.
@@ -17,7 +17,8 @@ import net.runelite.api.widgets.Widget;
 public final class TabHider
 {
 	private final GameTabs gameTabs;
-	/** key = tab ordinal * 2 (+1 for the icon) -> the widget object we hid. */
+	/** key = tab ordinal * 2 (+1 for the icon), or ROW + component number for a stone row -> the widget object we hid. */
+	private static final int ROW = 1000;
 	private final Map<Integer, Widget> ours = new HashMap<>();
 	private int top = -1;
 
@@ -66,10 +67,21 @@ public final class TabHider
 			}
 			hide(t.ordinal() * 2 + 1, gameTabs.icon(t));
 		}
+		if (!fixed)
+		{
+			for (int i = 0; i < GameTabs.MAX_COMPONENT; i++)
+			{
+				hide(ROW + i, gameTabs.stoneRow(i));
+			}
+		}
 	}
 
 	private Widget current(int key)
 	{
+		if (key >= ROW)
+		{
+			return gameTabs.component(key - ROW); // the same object, whatever sprite the game gives it later
+		}
 		Tab t = Tab.values()[key / 2];
 		return key % 2 == 0 ? gameTabs.stone(t) : gameTabs.icon(t);
 	}
@@ -93,7 +105,7 @@ public final class TabHider
 		Set<Tab> out = EnumSet.noneOf(Tab.class);
 		for (Integer key : ours.keySet())
 		{
-			if (key % 2 == 0)
+			if (key < ROW && key % 2 == 0)
 			{
 				out.add(Tab.values()[key / 2]);
 			}

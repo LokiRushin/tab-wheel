@@ -7,6 +7,7 @@ import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetType;
 
 /**
  * The game's own tab buttons for the current layout. Client thread only.
@@ -136,6 +137,48 @@ public final class GameTabs
 	{
 		Layout l = layout();
 		return l == null ? null : client.getWidget(l.icons[t.ordinal()]);
+	}
+
+	/**
+	 * The game's sprites for the rows of empty tab stones in the resizable layouts: the modern layout tiles the single
+	 * stone (RESIZEABLE_MODE_TAB_STONE_MIDDLE, seen live 2026-12-07 on SIDE_STATIC_BACKGROUND / SIDE_MOVABLE_BACKGROUND),
+	 * the classic one draws whole rows (RESIZEABLE_MODE_TABS_TOP_ROW / _BOTTOM_ROW).
+	 */
+	static final int ROW_TOP = 1173, ROW_BOTTOM = 1174, ROW_STONE = 1180;
+	/** Components of a top-level interface that are looked at for those rows (the side menu sits well below this). */
+	static final int MAX_COMPONENT = 128;
+
+	/**
+	 * The component number of the stone-row background at index {@code i} of the current top-level, if it is one: a
+	 * plain picture (no children) showing a tab-row sprite. Resizable layouts only; in fixed mode the rows are part
+	 * of the side panel's frame art and stay. Matched by sprite id, so resource packs and future layout changes that
+	 * keep the game's sprites are covered.
+	 */
+	/** Component {@code i} of the current top-level, whatever it is. */
+	public Widget component(int i)
+	{
+		return client.getWidget(client.getTopLevelInterfaceId() << 16 | i);
+	}
+
+	public Widget stoneRow(int i)
+	{
+		int top = client.getTopLevelInterfaceId();
+		if (top != InterfaceID.TOPLEVEL_PRE_EOC && top != InterfaceID.TOPLEVEL_OSRS_STRETCH)
+		{
+			return null;
+		}
+		Widget w = client.getWidget(top << 16 | i);
+		if (w == null || w.getType() != WidgetType.GRAPHIC)
+		{
+			return null;
+		}
+		int sprite = w.getSpriteId();
+		if (sprite != ROW_TOP && sprite != ROW_BOTTOM && sprite != ROW_STONE)
+		{
+			return null;
+		}
+		Widget[] kids = w.getStaticChildren();
+		return kids == null || kids.length == 0 ? w : null;
 	}
 
 	/** The round minimap's draw area, or null if this layout has none or it is hidden (e.g. Compact Orbs). */

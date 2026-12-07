@@ -239,4 +239,59 @@ public class TabHiderTest
 		hider.apply(true);
 		assertTrue(hider.hidden().isEmpty());
 	}
+
+	/** A stone-row picture (a plain graphic showing a tab-row sprite) at component {@code i} of top-level {@code top}. */
+	private Widget row(int top, int i, int sprite)
+	{
+		Widget w = widget(top << 16 | i);
+		when(w.getType()).thenReturn(net.runelite.api.widgets.WidgetType.GRAPHIC);
+		when(w.getSpriteId()).thenReturn(sprite);
+		when(w.getStaticChildren()).thenReturn(new Widget[0]);
+		return w;
+	}
+
+	@Test
+	public void hidesStoneRowsInResizable()
+	{
+		// as seen live in the modern layout: both rows tile the single stone sprite
+		Widget top = row(InterfaceID.TOPLEVEL_PRE_EOC, 36, GameTabs.ROW_STONE);
+		Widget bottom = row(InterfaceID.TOPLEVEL_PRE_EOC, 50, GameTabs.ROW_STONE);
+		Widget other = row(InterfaceID.TOPLEVEL_PRE_EOC, 5, 897); // the side panel's own background: stays
+		hider.apply(true);
+		assertTrue(hiddenState.get(top)[0]);
+		assertTrue(hiddenState.get(bottom)[0]);
+		assertFalse(hiddenState.get(other)[0]);
+		assertEquals(EnumSet.allOf(Tab.class), hider.hidden()); // rows are not tabs
+		hider.apply(false);
+		assertFalse(hiddenState.get(top)[0]);
+		assertFalse(hiddenState.get(bottom)[0]);
+	}
+
+	@Test
+	public void stoneRowWithChildrenOrInFixedStays()
+	{
+		Widget parent = row(InterfaceID.TOPLEVEL_OSRS_STRETCH, 39, GameTabs.ROW_TOP);
+		when(parent.getStaticChildren()).thenReturn(new Widget[]{mock(Widget.class)});
+		Widget plain = row(InterfaceID.TOPLEVEL_OSRS_STRETCH, 57, GameTabs.ROW_BOTTOM);
+		Widget fixedRow = row(InterfaceID.TOPLEVEL, 30, GameTabs.ROW_TOP);
+		when(client.getTopLevelInterfaceId()).thenReturn(InterfaceID.TOPLEVEL_OSRS_STRETCH);
+		hider.apply(true);
+		assertFalse(hiddenState.get(parent)[0]);
+		assertTrue(hiddenState.get(plain)[0]);
+		when(client.getTopLevelInterfaceId()).thenReturn(InterfaceID.TOPLEVEL);
+		hider.apply(true);
+		assertFalse(hiddenState.get(fixedRow)[0]);
+		assertFalse(hiddenState.get(plain)[0]); // layout switch showed it again
+	}
+
+	@Test
+	public void stoneRowStaysOursWhenTheGameChangesItsSprite()
+	{
+		Widget top = row(InterfaceID.TOPLEVEL_PRE_EOC, 36, GameTabs.ROW_TOP);
+		hider.apply(true);
+		when(top.getSpriteId()).thenReturn(-1);
+		hider.apply(true);
+		hider.apply(false);
+		assertFalse(hiddenState.get(top)[0]);
+	}
 }
