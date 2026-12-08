@@ -2,6 +2,7 @@ package com.tabwheel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -14,7 +15,6 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -218,7 +218,7 @@ public class TabWheelPanelTest
 			Point destination = new Point(rows.getWidth() / 2, rows.getHeight() - 1);
 			dragTo(rows, row, destination);
 			KeyEvent escape = new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, '\u001b');
-			KeyboardFocusManager.getCurrentKeyboardFocusManager().dispatchEvent(escape);
+			assertTrue(panel.cancelOnEscape(escape));
 			assertTrue(escape.isConsumed());
 			assertEquals(Cursor.DEFAULT_CURSOR, rows.getCursor().getType());
 			assertNotEquals(ColorScheme.BRAND_ORANGE.getRGB(), pixelAt(rows, destination));
@@ -226,6 +226,17 @@ public class TabWheelPanelTest
 			assertEquals(WheelOrder.parse(null), panel.entries());
 		});
 		verifyNoMoreInteractions(cm);
+	}
+
+	@Test
+	public void escapeWithoutADragIsLeftForTheGame() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			KeyEvent escape = new KeyEvent(panel, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, '\u001b');
+			assertFalse(panel.cancelOnEscape(escape));
+			assertFalse(escape.isConsumed());
+		});
 	}
 
 	private JPanel layoutRows()

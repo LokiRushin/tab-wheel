@@ -11,8 +11,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Image;
-import java.awt.KeyEventDispatcher;
-import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
@@ -49,8 +47,8 @@ public final class TabWheelPanel extends PluginPanel
 	private List<WheelOrder.Entry> entries = new ArrayList<>();
 	private int dragFrom = -1;
 	private int dropSlot = -1;
-	private KeyboardFocusManager dragFocusManager;
-	private final KeyEventDispatcher escapeDuringDrag = this::cancelOnEscape;
+	/** True once a drag has moved: Escape (from the game's KeyManager or the panel's own key binding) cancels it. */
+	private boolean dragging;
 	private final JPanel rows = new JPanel(new GridLayout(0, 1, 0, ROW_GAP))
 	{
 		@Override
@@ -246,11 +244,9 @@ public final class TabWheelPanel extends PluginPanel
 				{
 					return;
 				}
-				if (dragFocusManager == null)
+				if (!dragging)
 				{
-					// Escape also needs to work when RuneLite's game canvas owns keyboard focus.
-					dragFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
-					dragFocusManager.addKeyEventDispatcher(escapeDuringDrag);
+					dragging = true;
 					rows.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
 				}
 				dropSlot = dropSlotAt(e);
@@ -264,7 +260,7 @@ public final class TabWheelPanel extends PluginPanel
 				{
 					return;
 				}
-				int slot = dragFocusManager == null ? -1 : dropSlotAt(e);
+				int slot = dragging ? dropSlotAt(e) : -1;
 				cancelDrag();
 				if (slot >= 0)
 				{
@@ -295,8 +291,16 @@ public final class TabWheelPanel extends PluginPanel
 		return slot;
 	}
 
-	private boolean cancelOnEscape(KeyEvent e)
+	/**
+	 * Escape during a drag cancels it. Called on the AWT thread by the plugin's KeyManager listener (the game canvas
+	 * usually owns keyboard focus) and by the panel's own Escape binding.
+	 */
+	public boolean cancelOnEscape(KeyEvent e)
 	{
+		if (!dragging)
+		{
+			return false;
+		}
 		if (e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ESCAPE)
 		{
 			cancelDrag();
@@ -310,10 +314,9 @@ public final class TabWheelPanel extends PluginPanel
 	{
 		dragFrom = -1;
 		dropSlot = -1;
-		if (dragFocusManager != null)
+		if (dragging)
 		{
-			dragFocusManager.removeKeyEventDispatcher(escapeDuringDrag);
-			dragFocusManager = null;
+			dragging = false;
 			rows.setCursor(null);
 			rows.repaint();
 		}

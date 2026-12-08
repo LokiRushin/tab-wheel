@@ -30,6 +30,7 @@ import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.SpriteManager;
+import net.runelite.client.input.KeyListener;
 import net.runelite.client.input.KeyManager;
 import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
@@ -73,6 +74,30 @@ public class TabWheelPlugin extends Plugin
 
 	@Inject
 	private KeyManager keyManager;
+
+	/** Escape cancels a side-panel drag; the game canvas normally owns keyboard focus, so it arrives through KeyManager. */
+	private final KeyListener panelEscape = new KeyListener()
+	{
+		@Override
+		public void keyTyped(java.awt.event.KeyEvent e)
+		{
+		}
+
+		@Override
+		public void keyPressed(java.awt.event.KeyEvent e)
+		{
+			TabWheelPanel p = panel;
+			if (p != null)
+			{
+				p.cancelOnEscape(e);
+			}
+		}
+
+		@Override
+		public void keyReleased(java.awt.event.KeyEvent e)
+		{
+		}
+	};
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -130,6 +155,7 @@ public class TabWheelPlugin extends Plugin
 		mouseManager.registerMouseListener(input);
 		mouseManager.registerMouseListener(chatFold.mouseListener());
 		keyManager.registerKeyListener(input);
+		keyManager.registerKeyListener(panelEscape);
 		overlayManager.add(overlay);
 		overlayManager.add(chatFold);
 		panel = new TabWheelPanel(configManager, panelIcons::get, this::copyBugReport);
@@ -225,6 +251,7 @@ public class TabWheelPlugin extends Plugin
 		mouseManager.unregisterMouseListener(input);
 		mouseManager.unregisterMouseListener(fold.mouseListener());
 		keyManager.unregisterKeyListener(input);
+		keyManager.unregisterKeyListener(panelEscape);
 		overlayManager.remove(overlay);
 		overlayManager.remove(fold);
 		if (navShown)
