@@ -1,6 +1,7 @@
 package com.tabwheel;
 
 import java.awt.Rectangle;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -87,8 +88,8 @@ public final class WheelController implements WheelInput.Controller
 		slices = Collections.unmodifiableList(WheelOrder.enabled(WheelOrder.parse(config.order())));
 	}
 
-	/** Client thread, every client tick. */
-	public void onClientTick()
+	/** Client thread, every client tick. Returns whether the preview's game state changed. */
+	public boolean onClientTick()
 	{
 		GameState gs = client.getGameState();
 		boolean loggedIn = gs == GameState.LOGGED_IN || gs == GameState.LOADING; // a map load is still in game
@@ -102,8 +103,11 @@ public final class WheelController implements WheelInput.Controller
 		}
 		Widget map = gameTabs.minimap();
 		Rectangle mapBounds = map == null ? null : map.getBounds();
-		snap = new Snapshot(loggedIn, typingNow(), usable, Tab.byPanel(panel), mapBounds,
+		Snapshot previous = snap;
+		Tab open = Tab.byPanel(panel);
+		snap = new Snapshot(loggedIn, typingNow(), usable, open, mapBounds,
 			client.getCanvasWidth(), client.getCanvasHeight());
+		return loggedIn != previous.loggedIn || (loggedIn && (open != previous.open || !Arrays.equals(usable, previous.usable)));
 	}
 
 	/** Ring Menu's typing check: a text prompt is open, or chat takes characters (not Key Remapping's idle lock). */
@@ -322,12 +326,24 @@ public final class WheelController implements WheelInput.Controller
 			cx = clamp(px, r, sn.canvasW - r);
 			cy = clamp(py, r, sn.canvasH - r);
 		}
-		boolean[] usable = new boolean[s.size()];
+		return wheelView(cx, cy, r, s, sn.usable, hover, sn.open);
+	}
+
+	/** EDT: shows the proposed order with the latest game state, or all tabs available before login. */
+	WheelView previewView(int cx, int cy, int radius, List<Tab> tabs)
+	{
+		Snapshot sn = snap;
+		return wheelView(cx, cy, radius, tabs, sn.loggedIn ? sn.usable : null, -1, sn.loggedIn ? sn.open : null);
+	}
+
+	private static WheelView wheelView(int cx, int cy, int radius, List<Tab> tabs, boolean[] available, int hover, Tab open)
+	{
+		boolean[] usable = new boolean[tabs.size()];
 		for (int i = 0; i < usable.length; i++)
 		{
-			usable[i] = sn.usable[s.get(i).ordinal()];
+			usable[i] = available == null || available[tabs.get(i).ordinal()];
 		}
-		return new WheelView(cx, cy, r, s, usable, hover, sn.open);
+		return new WheelView(cx, cy, radius, tabs, usable, hover, open);
 	}
 
 	private static int clamp(int v, int lo, int hi)

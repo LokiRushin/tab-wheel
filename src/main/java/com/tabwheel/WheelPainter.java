@@ -33,6 +33,12 @@ public final class WheelPainter
 	public void paint(Graphics2D g, WheelView v, double scale, float opacity, Color highlight,
 		Function<Tab, BufferedImage> icons, Font font)
 	{
+		paint(g, v, scale, opacity, highlight, icons, font, null, 0f);
+	}
+
+	void paint(Graphics2D g, WheelView v, double scale, float opacity, Color highlight,
+		Function<Tab, BufferedImage> icons, Font font, Tab moved, float fade)
+	{
 		int n = v.slices.size();
 		if (n == 0 || !(scale > 0))
 		{
@@ -50,7 +56,7 @@ public final class WheelPainter
 			a.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 			a.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 			a.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-			drawWheel(a, half, scale, v, highlight, icons, font);
+			drawWheel(a, half, scale, v, highlight, icons, font, moved, fade);
 		}
 		finally
 		{
@@ -63,7 +69,7 @@ public final class WheelPainter
 	}
 
 	private static void drawWheel(Graphics2D g, double c, double s, WheelView v, Color highlight,
-		Function<Tab, BufferedImage> icons, Font font)
+		Function<Tab, BufferedImage> icons, Font font, Tab moved, float fade)
 	{
 		int n = v.slices.size();
 		double step = 360.0 / n;
@@ -105,17 +111,23 @@ public final class WheelPainter
 			g.setColor(new Color(lip.getRed(), lip.getGreen(), lip.getBlue(), 0x50));
 			g.fill(sector(c, open * step, span, LIP_IN * s, FACE_OUT * s));
 		}
-		if (v.hover >= 0 && v.hover < n)
+		int lit = v.hover;
+		if (lit < 0 && moved != null)
 		{
-			g.setColor(new Color(highlight.getRed(), highlight.getGreen(), highlight.getBlue(), 0x88));
-			g.fill(sector(c, v.hover * step, span, FACE_IN * s, FACE_OUT * s));
+			lit = v.slices.indexOf(moved);
+		}
+		float strength = v.hover >= 0 ? 1f : fade;
+		if (lit >= 0 && lit < n && strength > 0)
+		{
+			g.setColor(withAlpha(highlight, 0x88, strength));
+			g.fill(sector(c, lit * step, span, FACE_IN * s, FACE_OUT * s));
 			for (int k = 3; k >= 1; k--)
 			{
-				g.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 0x30));
-				g.fill(sector(c, v.hover * step, Math.min(span + k, 360), (LIP_IN - k) * s, Math.min(FACE_OUT + k, OUTER + 2) * s));
+				g.setColor(withAlpha(glow, 0x30, strength));
+				g.fill(sector(c, lit * step, Math.min(span + k, 360), (LIP_IN - k) * s, Math.min(FACE_OUT + k, OUTER + 2) * s));
 			}
-			g.setColor(lip);
-			g.fill(sector(c, v.hover * step, span, LIP_IN * s, FACE_OUT * s));
+			g.setColor(withAlpha(lip, 0xff, strength));
+			g.fill(sector(c, lit * step, span, LIP_IN * s, FACE_OUT * s));
 		}
 
 		// icons: shrink when the slices get narrow (13-14 tabs)
@@ -157,6 +169,11 @@ public final class WheelPainter
 			g.setColor(Color.WHITE);
 			g.drawString(label, tx, ty);
 		}
+	}
+
+	private static Color withAlpha(Color color, int alpha, float strength)
+	{
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(), Math.round(alpha * strength));
 	}
 
 	/** Clockwise-from-up degrees to Java2D's counter-clockwise-from-east. */

@@ -1,6 +1,7 @@
 package com.tabwheel;
 
 import java.util.Locale;
+import net.runelite.api.SpriteID;
 
 /**
  * The 14 side-panel tabs, in the game's own order. The ordinal is the value the game keeps in
@@ -8,28 +9,35 @@ import java.util.Locale;
  */
 public enum Tab
 {
-	COMBAT("Combat"),
-	SKILLS("Skills"),
-	QUESTS("Quests"),
-	INVENTORY("Inventory"),
-	EQUIPMENT("Equipment"),
-	PRAYER("Prayer"),
-	MAGIC("Magic"),
-	CLAN("Clan"),
-	ACCOUNT("Account"),
-	FRIENDS("Friends"),
-	LOGOUT("Logout"),
-	SETTINGS("Settings"),
-	EMOTES("Emotes"),
-	MUSIC("Music");
+	COMBAT("Combat", SpriteID.TAB_COMBAT),
+	SKILLS("Skills", SpriteID.TAB_STATS),
+	QUESTS("Quests", SpriteID.TAB_QUESTS),
+	INVENTORY("Inventory", SpriteID.TAB_INVENTORY),
+	EQUIPMENT("Equipment", SpriteID.TAB_EQUIPMENT),
+	PRAYER("Prayer", SpriteID.TAB_PRAYER),
+	MAGIC("Magic", SpriteID.TAB_MAGIC),
+	CLAN("Clan", SpriteID.TAB_CLAN_CHAT),
+	ACCOUNT("Account", SpriteID.TAB_QUESTS_BROWN_CHARACTER_SUMMARY),
+	FRIENDS("Friends", SpriteID.TAB_FRIENDS),
+	LOGOUT("Logout", SpriteID.TAB_LOGOUT),
+	SETTINGS("Settings", SpriteID.TAB_OPTIONS),
+	EMOTES("Emotes", SpriteID.TAB_EMOTES),
+	MUSIC("Music", SpriteID.TAB_MUSIC);
 
 	private static final Tab[] ALL = values();
 
 	private final String label;
+	private final int defaultSprite;
 
-	Tab(String label)
+	Tab(String label, int defaultSprite)
 	{
 		this.label = label;
+		this.defaultSprite = defaultSprite;
+	}
+
+	int defaultSprite()
+	{
+		return defaultSprite;
 	}
 
 	public int panel()

@@ -7,6 +7,8 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -18,7 +20,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -41,9 +46,13 @@ public final class TabWheelPanel extends PluginPanel
 {
 	private static final int ROW_GAP = 2;
 	private static final int DROP_LINE_HEIGHT = 3;
+	private static final int PADDING = 8;
 
 	private final ConfigManager configManager;
 	private final Function<Tab, BufferedImage> icons;
+	private final Map<Tab, BufferedImage> fallbackIcons = new EnumMap<>(Tab.class);
+	private final Map<Tab, JLabel> names = new EnumMap<>(Tab.class);
+	private final WheelPreview preview;
 	private List<WheelOrder.Entry> entries = new ArrayList<>();
 	private int dragFrom = -1;
 	private int dropSlot = -1;
@@ -70,12 +79,15 @@ public final class TabWheelPanel extends PluginPanel
 		}
 	};
 
-	public TabWheelPanel(ConfigManager configManager, Function<Tab, BufferedImage> icons, Runnable copyBugReport)
+	public TabWheelPanel(ConfigManager configManager, TabWheelConfig config, WheelController controller,
+		Function<Tab, BufferedImage> icons, Runnable copyBugReport)
 	{
 		this.configManager = configManager;
 		this.icons = icons;
+		preview = new WheelPreview(controller, config, this::tabIcon, System::nanoTime);
 		setLayout(new BorderLayout(0, 6));
-		setBorder(new EmptyBorder(8, 8, 8, 8));
+		setBorder(new EmptyBorder(PADDING, PADDING, PADDING, PADDING));
+		preview.setPreferredSize(new Dimension(0, PANEL_WIDTH - 2 * PADDING));
 
 		JLabel title = new JLabel("<html><b>Tab Wheel</b><br>Ticked tabs are on the wheel, clockwise from the top.</html>");
 		title.setForeground(Color.WHITE);
@@ -90,17 +102,25 @@ public final class TabWheelPanel extends PluginPanel
 		actions.setOpaque(false);
 		actions.add(reset);
 		actions.add(report);
-		add(actions, BorderLayout.SOUTH);
+		JPanel footer = new JPanel(new BorderLayout(0, 4));
+		footer.setOpaque(false);
+		footer.add(actions, BorderLayout.NORTH);
+		footer.add(preview, BorderLayout.CENTER);
+		add(footer, BorderLayout.SOUTH);
 
-		reload(WheelOrder.DEFAULT);
+		reload(config.order());
 	}
 
 	/** Shows this order string (config changed elsewhere); writes nothing. */
 	public void reload(String order)
 	{
-		entries.clear();
-		entries.addAll(WheelOrder.parse(order));
-		rebuild();
+		List<WheelOrder.Entry> loaded = WheelOrder.parse(order);
+		if (!entries.equals(loaded))
+		{
+			entries = new ArrayList<>(loaded);
+			preview.clearHighlight();
+			rebuild();
+		}
 	}
 
 	public List<WheelOrder.Entry> entries()
@@ -132,6 +152,7 @@ public final class TabWheelPanel extends PluginPanel
 	{
 		entries.clear();
 		entries.addAll(WheelOrder.parse(null));
+		preview.clearHighlight();
 		save();
 	}
 
@@ -140,8 +161,17 @@ public final class TabWheelPanel extends PluginPanel
 		List<WheelOrder.Entry> reordered = WheelOrder.move(entries, from, to);
 		if (reordered != entries)
 		{
+			WheelOrder.Entry moved = entries.get(from);
 			entries = reordered;
 			save();
+			if (moved.on)
+			{
+				preview.highlight(moved.tab);
+			}
+			else
+			{
+				preview.clearHighlight();
+			}
 		}
 	}
 
@@ -167,12 +197,61 @@ public final class TabWheelPanel extends PluginPanel
 	{
 		cancelDrag();
 		rows.removeAll();
+		names.clear();
 		for (int i = 0; i < entries.size(); i++)
 		{
 			rows.add(row(entries.get(i), i));
 		}
 		rows.revalidate();
 		rows.repaint();
+		preview.showOrder(entries);
+	}
+
+	void refreshIcons()
+	{
+		names.forEach(this::updateRowIcon);
+		refreshPreview();
+	}
+
+	void refreshPreview()
+	{
+		preview.repaint();
+	}
+
+	private void updateRowIcon(Tab tab, JLabel name)
+	{
+		BufferedImage img = tabIcon(tab);
+		int h = 18;
+		int w = Math.max(1, img.getWidth() * h / img.getHeight());
+		name.setIcon(new ImageIcon(img.getScaledInstance(w, h, Image.SCALE_SMOOTH)));
+	}
+
+	private BufferedImage tabIcon(Tab tab)
+	{
+		BufferedImage icon = icons.apply(tab);
+		return icon != null ? icon : fallbackIcons.computeIfAbsent(tab, TabWheelPanel::placeholderIcon);
+	}
+
+	/** Used while the game's sprite archive is still loading. */
+	private static BufferedImage placeholderIcon(Tab tab)
+	{
+		BufferedImage icon = new BufferedImage(22, 18, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = icon.createGraphics();
+		try
+		{
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+			g.setColor(Color.WHITE);
+			String text = tab.label().substring(0, 2).toUpperCase(Locale.ROOT);
+			FontMetrics fm = g.getFontMetrics();
+			g.drawString(text, (icon.getWidth() - fm.stringWidth(text)) / 2,
+				(icon.getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+		}
+		finally
+		{
+			g.dispose();
+		}
+		return icon;
 	}
 
 	private JPanel row(WheelOrder.Entry e, int index)
@@ -189,13 +268,8 @@ public final class TabWheelPanel extends PluginPanel
 
 		JLabel name = new JLabel(e.tab.label());
 		name.setForeground(e.on ? Color.WHITE : Color.GRAY);
-		BufferedImage img = icons.apply(e.tab);
-		if (img != null)
-		{
-			int h = 18;
-			int w = Math.max(1, img.getWidth() * h / Math.max(1, img.getHeight()));
-			name.setIcon(new ImageIcon(img.getScaledInstance(w, h, Image.SCALE_SMOOTH)));
-		}
+		names.put(e.tab, name);
+		updateRowIcon(e.tab, name);
 
 		JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
 		left.setOpaque(false);
@@ -249,8 +323,13 @@ public final class TabWheelPanel extends PluginPanel
 					dragging = true;
 					rows.setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
 				}
-				dropSlot = dropSlotAt(e);
-				rows.repaint();
+				int slot = dropSlotAt(e);
+				if (dropSlot != slot)
+				{
+					dropSlot = slot;
+					rows.repaint();
+					preview.showOrder(WheelOrder.move(entries, index, dropIndex(index, slot)));
+				}
 			}
 
 			@Override
@@ -264,11 +343,16 @@ public final class TabWheelPanel extends PluginPanel
 				cancelDrag();
 				if (slot >= 0)
 				{
-					// Removing the source shifts each later insertion slot up by one.
-					moveEntry(index, slot > index ? slot - 1 : slot);
+					moveEntry(index, dropIndex(index, slot));
 				}
 			}
 		};
+	}
+
+	private static int dropIndex(int from, int slot)
+	{
+		// Removing the source shifts each later insertion slot up by one.
+		return slot > from ? slot - 1 : slot;
 	}
 
 	private int dropSlotAt(MouseEvent e)
@@ -319,6 +403,7 @@ public final class TabWheelPanel extends PluginPanel
 			dragging = false;
 			rows.setCursor(null);
 			rows.repaint();
+			preview.showOrder(entries);
 		}
 	}
 
@@ -326,12 +411,13 @@ public final class TabWheelPanel extends PluginPanel
 	public void onDeactivate()
 	{
 		cancelDrag();
+		preview.clearHighlight();
 	}
 
 	@Override
 	public void removeNotify()
 	{
-		cancelDrag();
+		onDeactivate();
 		super.removeNotify();
 	}
 

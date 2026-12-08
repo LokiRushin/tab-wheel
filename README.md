@@ -25,6 +25,7 @@ Choose which tabs are on the wheel and their order in the plugin's side panel.
 - **Wheel size**, **Opacity**, **Highlight colour**.
 - **Show side-panel button**: open the Tab Wheel panel to tick tabs on or off. Reorder them by dragging a row to the
   orange line or by using the up and down buttons. Press Escape or release outside the list to cancel a drag.
+  The live wheel preview below **Copy bug report** shows the order as you edit and briefly highlights the tab you moved.
 - **Tabs on the wheel**: one tick box per tab, the same choice as the side panel's tick boxes (they stay in step).
   A tab ticked back on keeps its old place. The order itself is set in the side panel.
 

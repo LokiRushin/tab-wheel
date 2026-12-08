@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import net.runelite.api.ChatMessageType;
@@ -26,9 +27,11 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.config.ConfigProfile;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.input.KeyListener;
 import net.runelite.client.input.KeyManager;
@@ -124,6 +127,7 @@ public class TabWheelPlugin extends Plugin
 	ChatFold chatFold;
 	private WheelOverlay overlay;
 	private volatile boolean running;
+	private volatile ConfigProfile profile;
 	private boolean hintShown;
 	/** sprite id -> trimmed sprite; client thread only. */
 	private final Map<Integer, BufferedImage> sprites = new HashMap<>();
@@ -132,11 +136,11 @@ public class TabWheelPlugin extends Plugin
 	private TabWheelPanel panel;
 	private NavigationButton navButton;
 	private boolean navShown;
-	private int iconCheckIn;
 
 	@Override
 	protected void startUp()
 	{
+		assert SwingUtilities.isEventDispatchThread();
 		if (chatFold == null)
 		{
 			gameTabs = new GameTabs(client);
@@ -151,6 +155,7 @@ public class TabWheelPlugin extends Plugin
 		chatFold.setEnabled(config.chatFold());
 		overlay = new WheelOverlay(controller, config, this::icon, FontManager::getRunescapeBoldFont);
 		hintShown = false;
+		profile = configManager.getProfile();
 		running = true;
 		mouseManager.registerMouseListener(input);
 		mouseManager.registerMouseListener(chatFold.mouseListener());
@@ -158,8 +163,7 @@ public class TabWheelPlugin extends Plugin
 		keyManager.registerKeyListener(panelEscape);
 		overlayManager.add(overlay);
 		overlayManager.add(chatFold);
-		panel = new TabWheelPanel(configManager, panelIcons::get, this::copyBugReport);
-		panel.reload(config.order());
+		panel = new TabWheelPanel(configManager, config, controller, panelIcons::get, this::copyBugReport);
 		syncTickBoxes(config.order());
 		navButton = NavigationButton.builder()
 			.tooltip("Tab Wheel")
@@ -245,6 +249,7 @@ public class TabWheelPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		assert SwingUtilities.isEventDispatchThread();
 		running = false;
 		final ChatFold fold = chatFold;
 		fold.setEnabled(false);
@@ -258,6 +263,11 @@ public class TabWheelPlugin extends Plugin
 		{
 			clientToolbar.removeNavigation(navButton);
 			navShown = false;
+		}
+		if (panel != null)
+		{
+			panel.onDeactivate();
+			panel = null;
 		}
 		input.cancel();
 		controller.cancel();
@@ -290,33 +300,43 @@ public class TabWheelPlugin extends Plugin
 		if (running)
 		{
 			input.tick(System.currentTimeMillis());
-			controller.onClientTick();
-			collectPanelIcons();
+			boolean viewChanged = controller.onClientTick();
+			if (collectPanelIcons())
+			{
+				updatePanel(TabWheelPanel::refreshIcons);
+			}
+			else if (viewChanged)
+			{
+				updatePanel(TabWheelPanel::refreshPreview);
+			}
 		}
 	}
 
-	/** Every ~2 s until all 14 are known: copy the game's tab icons for the side panel. */
-	private void collectPanelIcons()
+	/** Copy the same icons the overlay uses, including changes to the live widgets. Client thread. */
+	private boolean collectPanelIcons()
 	{
-		if (panelIcons.size() == Tab.values().length || --iconCheckIn > 0 || client.getGameState() != GameState.LOGGED_IN)
-		{
-			return;
-		}
-		iconCheckIn = 100;
-		int before = panelIcons.size();
+		boolean changed = false;
 		for (Tab t : Tab.values())
 		{
 			BufferedImage b = icon(t);
-			if (b != null)
+			if (b != null && panelIcons.get(t) != b)
 			{
 				panelIcons.put(t, b);
+				changed = true;
 			}
 		}
-		if (panelIcons.size() != before)
-		{
-			String order = config.order();
-			SwingUtilities.invokeLater(() -> panel.reload(order));
-		}
+		return changed;
+	}
+
+	private void updatePanel(Consumer<TabWheelPanel> update)
+	{
+		WheelController session = controller;
+		SwingUtilities.invokeLater(() -> {
+			if (running && controller == session)
+			{
+				update.accept(panel);
+			}
+		});
 	}
 
 	/** Swing thread: show or hide the side-bar button per the setting. */
@@ -398,6 +418,22 @@ public class TabWheelPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onProfileChanged(ProfileChanged e)
+	{
+		if (!running)
+		{
+			return;
+		}
+		profile = configManager.getProfile();
+		controller.reload();
+		syncTickBoxes(config.order());
+		updatePanel(p -> {
+			p.reload(config.order());
+			p.refreshPreview();
+		});
+	}
+
+	@Subscribe
 	public void onConfigChanged(ConfigChanged e)
 	{
 		if (TabWheelConfig.GROUP.equals(e.getGroup()))
@@ -421,13 +457,15 @@ public class TabWheelPlugin extends Plugin
 			controller.reload();
 			if ("order".equals(e.getKey()))
 			{
-				String order = config.order();
-				SwingUtilities.invokeLater(() -> panel.reload(order));
-				syncTickBoxes(order);
+				updatePanel(p -> p.reload(config.order()));
+				if (profile == configManager.getProfile())
+				{
+					syncTickBoxes(config.order());
+				}
 			}
-			else if (e.getKey().startsWith("show_"))
+			else if (e.getKey().startsWith("show_") && profile == configManager.getProfile())
 			{
-				// a tick box in the settings: switch that tab in the order string (its place is kept)
+				// During a profile switch the order takes precedence over the incoming tick box events.
 				Tab t = Tab.byKey(e.getKey().substring("show_".length()));
 				if (t != null && e.getNewValue() != null)
 				{
@@ -442,6 +480,10 @@ public class TabWheelPlugin extends Plugin
 			else if ("showPanelButton".equals(e.getKey()))
 			{
 				SwingUtilities.invokeLater(this::updateNavButton);
+			}
+			else if ("opacity".equals(e.getKey()) || "highlight".equals(e.getKey()))
+			{
+				updatePanel(TabWheelPanel::refreshPreview);
 			}
 			else if ("mouseButton".equals(e.getKey()))
 			{
@@ -483,15 +525,17 @@ public class TabWheelPlugin extends Plugin
 		}
 	}
 
-	/** The game's own icon for a tab in the current layout (client thread), cached per sprite. */
+	/** The current widget's icon, or the standard tab sprite when the widget is unavailable. Client thread. */
 	private BufferedImage icon(Tab t)
 	{
 		Widget w = gameTabs.icon(t);
 		int id = w == null ? -1 : w.getSpriteId();
-		if (id <= 0)
-		{
-			return null;
-		}
+		BufferedImage live = id > 0 ? sprite(id) : null;
+		return live != null || id == t.defaultSprite() ? live : sprite(t.defaultSprite());
+	}
+
+	private BufferedImage sprite(int id)
+	{
 		BufferedImage b = sprites.get(id);
 		if (b == null)
 		{
