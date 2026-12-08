@@ -124,6 +124,21 @@ final class ChatFold extends Overlay
 		this.folded = folded;
 	}
 
+	/** Effective UI state on the client thread. The preference is kept separately in config. */
+	String reportState()
+	{
+		if (!enabled)
+		{
+			return "disabled";
+		}
+		if (button == null)
+		{
+			return "unavailable";
+		}
+		return hiddenRow != null && hiddenRow == client.getWidget(InterfaceID.Chatbox.CONTROLS) && hiddenRow.isSelfHidden()
+			? "folded" : "expanded";
+	}
+
 	private boolean inside(MouseEvent e)
 	{
 		Rectangle bounds = button;

@@ -113,6 +113,36 @@ public final class TabHider
 		return out;
 	}
 
+	/** Whether we are currently hiding any tab buttons or icons (client thread). */
+	boolean hasHiddenTabButtons()
+	{
+		return hasHiddenWidgets(false);
+	}
+
+	/** Whether we are currently hiding any empty stone row widgets (client thread). */
+	boolean hasHiddenStoneRows()
+	{
+		return hasHiddenWidgets(true);
+	}
+
+	private boolean hasHiddenWidgets(boolean stoneRows)
+	{
+		if (gameTabs.topLevel() != top)
+		{
+			return false;
+		}
+		for (Map.Entry<Integer, Widget> entry : ours.entrySet())
+		{
+			int key = entry.getKey();
+			Widget widget = entry.getValue();
+			if ((key >= ROW) == stoneRows && widget == current(key) && widget.isSelfHidden())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Shows again what we hid (still the game's widgets on this layout only). */
 	public void restore()
 	{

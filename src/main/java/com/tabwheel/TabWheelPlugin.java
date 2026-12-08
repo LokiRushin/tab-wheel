@@ -1,8 +1,13 @@
 package com.tabwheel;
 
 import com.google.inject.Provides;
+import java.awt.HeadlessException;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.inject.Inject;
@@ -12,9 +17,11 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.ClientTick;
+import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.FocusChanged;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.RuneLiteProperties;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
@@ -27,6 +34,7 @@ import net.runelite.client.input.KeyManager;
 import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.NavigationButton;
@@ -35,13 +43,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @PluginDescriptor(
-	name = "Tab Wheel",
+	name = TabWheelPlugin.NAME,
 	description = "Hold a key or mouse button and flick to switch side-panel tabs",
 	tags = {"tab", "wheel", "radial", "hotkey", "mouse", "interface"}
 )
 public class TabWheelPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(TabWheelPlugin.class);
+	static final String NAME = "Tab Wheel";
+	static final String VERSION = "1.0.0";
 
 	static final String SIDE_BUTTON_HINT =
 		"Tab Wheel: to use a side mouse button, switch off \"Block extra mouse buttons\" in RuneLite's settings.";
@@ -78,6 +88,9 @@ public class TabWheelPlugin extends Plugin
 
 	@Inject
 	private ClientToolbar clientToolbar;
+
+	@Inject
+	private PluginManager pluginManager;
 
 	GameTabs gameTabs;
 	WheelController controller;
@@ -119,7 +132,7 @@ public class TabWheelPlugin extends Plugin
 		keyManager.registerKeyListener(input);
 		overlayManager.add(overlay);
 		overlayManager.add(chatFold);
-		panel = new TabWheelPanel(configManager, panelIcons::get);
+		panel = new TabWheelPanel(configManager, panelIcons::get, this::copyBugReport);
 		panel.reload(config.order());
 		syncTickBoxes(config.order());
 		navButton = NavigationButton.builder()
@@ -131,6 +144,76 @@ public class TabWheelPlugin extends Plugin
 		navShown = false;
 		updateNavButton();
 		log.info("Tab Wheel started");
+	}
+
+	@Subscribe
+	public void onCommandExecuted(CommandExecuted event)
+	{
+		if ("tabwheelreport".equalsIgnoreCase(event.getCommand()))
+		{
+			copyBugReport();
+		}
+	}
+
+	private void copyBugReport()
+	{
+		if (!running)
+		{
+			return;
+		}
+		WheelController session = controller;
+		clientThread.invoke(() -> {
+			if (!running || session != controller)
+			{
+				return;
+			}
+			ReportHistory history = session.reportHistory();
+			String report = BugReport.build(bugReportEnvironment(), config, enabledPluginNames(),
+				input.seenSideButtons(), history.snapshot());
+			SwingUtilities.invokeLater(() -> copyToClipboard(report, history));
+		});
+	}
+
+	private BugReport.Environment bugReportEnvironment()
+	{
+		return new BugReport.Environment(RuneLiteProperties.getVersion(),
+			System.getProperty("os.name") + " " + System.getProperty("os.version"), System.getProperty("java.version"),
+			BugReport.clientMode(gameTabs.topLevel(), client.isResized()), client.isStretchedEnabled(),
+			client.getCanvasWidth(), client.getCanvasHeight(), client.getGameState(), runeLiteConfig.blockExtraMouseButtons(),
+			hider.hasHiddenTabButtons(), hider.hasHiddenStoneRows(), chatFold.reportState());
+	}
+
+	private List<String> enabledPluginNames()
+	{
+		List<String> names = new ArrayList<>();
+		for (Plugin plugin : pluginManager.getPlugins())
+		{
+			if (pluginManager.isPluginEnabled(plugin))
+			{
+				names.add(plugin.getName());
+			}
+		}
+		return names;
+	}
+
+	/** Swing thread only. Each attempt queues one local chat message. */
+	private void copyToClipboard(String report, ReportHistory history)
+	{
+		String message;
+		try
+		{
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(report), null);
+			message = NAME + ": bug report copied - paste it in your message to the developer.";
+		}
+		catch (IllegalStateException | HeadlessException | SecurityException ex)
+		{
+			history.record(ReportHistory.Event.CLIPBOARD_UNAVAILABLE);
+			message = NAME + ": system clipboard unavailable - bug report was not copied.";
+		}
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(message)
+			.build());
 	}
 
 	@Override
@@ -369,6 +452,7 @@ public class TabWheelPlugin extends Plugin
 				.runeLiteFormattedMessage(SIDE_BUTTON_HINT)
 				.build());
 			log.debug("Tab Wheel: side-button hint shown");
+			controller.reportHistory().record(ReportHistory.Event.SIDE_BUTTONS_BLOCKED);
 		}
 	}
 

@@ -38,7 +38,7 @@ public class TabWheelPanelTest
 	public void setUp() throws Exception
 	{
 		cm = mock(ConfigManager.class);
-		SwingUtilities.invokeAndWait(() -> panel = new TabWheelPanel(cm, t -> null));
+		SwingUtilities.invokeAndWait(() -> panel = new TabWheelPanel(cm, t -> null, () -> { }));
 	}
 
 	@After

@@ -72,7 +72,7 @@ public final class TabWheelPanel extends PluginPanel
 		}
 	};
 
-	public TabWheelPanel(ConfigManager configManager, Function<Tab, BufferedImage> icons)
+	public TabWheelPanel(ConfigManager configManager, Function<Tab, BufferedImage> icons, Runnable copyBugReport)
 	{
 		this.configManager = configManager;
 		this.icons = icons;
@@ -86,7 +86,13 @@ public final class TabWheelPanel extends PluginPanel
 
 		JButton reset = new JButton("Reset to all tabs");
 		reset.addActionListener(e -> reset());
-		add(reset, BorderLayout.SOUTH);
+		JButton report = new JButton("Copy bug report");
+		report.addActionListener(e -> copyBugReport.run());
+		JPanel actions = new JPanel(new GridLayout(0, 1, 0, 4));
+		actions.setOpaque(false);
+		actions.add(reset);
+		actions.add(report);
+		add(actions, BorderLayout.SOUTH);
 
 		reload(WheelOrder.DEFAULT);
 	}

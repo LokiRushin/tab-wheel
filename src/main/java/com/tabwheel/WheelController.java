@@ -58,10 +58,12 @@ public final class WheelController implements WheelInput.Controller
 	private final GameTabs gameTabs;
 	private final TabHistory history;
 	private final LongSupplier clock;
+	private final ReportHistory reportHistory = new ReportHistory();
 
 	private final Object lock = new Object();
 	private final Gesture gesture = new Gesture(); // guarded by lock
 	private List<Tab> held = Collections.emptyList(); // the slices of the hold in progress, guarded by lock
+	private boolean minimapFallbackRecorded; // guarded by lock
 
 	private volatile List<Tab> slices = Collections.emptyList();
 	private volatile Set<Tab> hiddenByUs = Collections.emptySet();
@@ -124,6 +126,11 @@ public final class WheelController implements WheelInput.Controller
 	public Set<Tab> hiddenByUs()
 	{
 		return hiddenByUs;
+	}
+
+	ReportHistory reportHistory()
+	{
+		return reportHistory;
 	}
 
 	/** Called every frame; only stores a new set when it changed. */
@@ -190,6 +197,7 @@ public final class WheelController implements WheelInput.Controller
 			if (gesture.press(clock.getAsLong(), x, y, s.size()))
 			{
 				held = s;
+				minimapFallbackRecorded = false;
 				log.debug("Tab Wheel: begin at {},{} ({} slices)", x, y, s.size());
 			}
 		}
@@ -229,6 +237,7 @@ public final class WheelController implements WheelInput.Controller
 	public void lost()
 	{
 		log.debug("Tab Wheel: release lost");
+		reportHistory.record(ReportHistory.Event.RELEASE_LOST);
 		cancel();
 	}
 
@@ -248,17 +257,23 @@ public final class WheelController implements WheelInput.Controller
 		if (tab == null)
 		{
 			log.debug("Tab Wheel: {}: no tab", out.kind);
+			reportHistory.record(ReportHistory.Event.NO_TAB);
 			return;
 		}
 		if (!gameTabs.usable(tab, hiddenByUs))
 		{
 			log.debug("Tab Wheel: {} is not offered by the game now, nothing done", tab.label());
+			reportHistory.record(ReportHistory.Event.TAB_UNAVAILABLE);
 			return;
 		}
 		int before = gameTabs.openPanel();
 		boolean ran = gameTabs.press(tab);
 		log.debug("Tab Wheel: pressed {} ({}): panel {} -> {}", tab.label(), ran ? "ran" : "no listener", before,
 			gameTabs.openPanel());
+		if (!ran)
+		{
+			reportHistory.record(ReportHistory.Event.NO_TAB_LISTENER);
+		}
 	}
 
 	// ------------------------------------------------------------------ overlay
@@ -270,6 +285,8 @@ public final class WheelController implements WheelInput.Controller
 		int py;
 		int hover;
 		List<Tab> s;
+		Snapshot sn;
+		boolean atMinimap;
 		synchronized (lock)
 		{
 			if (!gesture.visible(clock.getAsLong()) || held.isEmpty())
@@ -280,12 +297,18 @@ public final class WheelController implements WheelInput.Controller
 			py = gesture.pressY();
 			hover = gesture.hover();
 			s = held;
+			sn = snap;
+			atMinimap = config.placement() == Placement.MINIMAP;
+			if (atMinimap && sn.minimap == null && !minimapFallbackRecorded)
+			{
+				reportHistory.record(ReportHistory.Event.MINIMAP_FALLBACK);
+				minimapFallbackRecorded = true;
+			}
 		}
-		Snapshot sn = snap;
 		int cx;
 		int cy;
 		int r;
-		if (config.placement() == Placement.MINIMAP && sn.minimap != null)
+		if (atMinimap && sn.minimap != null)
 		{
 			Rectangle m = sn.minimap;
 			cx = m.x + m.width / 2;

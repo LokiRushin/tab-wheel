@@ -48,8 +48,12 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	static final long REPEAT_GAP_MS = 30;
 	/** Client ticks (20 ms) after which a pending key release counts as real whatever the event clock says. */
 	static final int MAX_PENDING_TICKS = 3;
+	static final int SIDE_BUTTON_HISTORY_SIZE = 8;
 
 	private final Controller c;
+	private final int[] sideButtonHistory = new int[SIDE_BUTTON_HISTORY_SIZE];
+	private int nextSideButton;
+	private int sideButtonCount;
 
 	private boolean mouseHeld;
 	private int heldButton;
@@ -116,10 +120,28 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 		return MouseButton.side(button) && c.blockUnusedSideButtons();
 	}
 
+	/** Extra buttons that reached this listener, before Tab Wheel maps or consumes them. */
+	synchronized int[] seenSideButtons()
+	{
+		int[] recent = new int[sideButtonCount];
+		int first = (nextSideButton + SIDE_BUTTON_HISTORY_SIZE - sideButtonCount) % SIDE_BUTTON_HISTORY_SIZE;
+		for (int i = 0; i < recent.length; i++)
+		{
+			recent[i] = sideButtonHistory[(first + i) % SIDE_BUTTON_HISTORY_SIZE];
+		}
+		return recent;
+	}
+
 	@Override
 	public synchronized MouseEvent mousePressed(MouseEvent e)
 	{
 		int b = e.getButton();
+		if (b > MouseEvent.BUTTON3)
+		{
+			sideButtonHistory[nextSideButton] = b;
+			nextSideButton = (nextSideButton + 1) % SIDE_BUTTON_HISTORY_SIZE;
+			sideButtonCount = Math.min(sideButtonCount + 1, SIDE_BUTTON_HISTORY_SIZE);
+		}
 		if (chosen(b))
 		{
 			e.consume();
