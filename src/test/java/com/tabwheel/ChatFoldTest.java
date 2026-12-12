@@ -123,6 +123,23 @@ public class ChatFoldTest
 	}
 
 	@Test
+	public void openRightClickMenuOverTheButtonGetsTheClick()
+	{
+		fold.setEnabled(true);
+		fold.apply();
+		when(client.isMenuOpen()).thenReturn(true);
+		assertFalse(press(10, BUTTON_Y).isConsumed());
+		assertFalse(fold.mouseListener().mouseReleased(mouse(MouseEvent.MOUSE_RELEASED, 10, BUTTON_Y, MouseEvent.BUTTON1)).isConsumed());
+		assertFalse(fold.mouseListener().mouseClicked(mouse(MouseEvent.MOUSE_CLICKED, 10, BUTTON_Y, MouseEvent.BUTTON1)).isConsumed());
+		assertTrue(remembered.isEmpty());
+		fold.apply();
+		assertFalse(row.isSelfHidden());
+		when(client.isMenuOpen()).thenReturn(false);
+		assertTrue(press(10, BUTTON_Y).isConsumed());
+		assertEquals(List.of(true), remembered);
+	}
+
+	@Test
 	public void leavesOtherMouseButtonsAndGameDragsAlone()
 	{
 		fold.setEnabled(true);

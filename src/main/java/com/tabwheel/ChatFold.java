@@ -63,7 +63,8 @@ final class ChatFold extends Overlay
 		{
 			if (e.getButton() == MouseEvent.BUTTON1)
 			{
-				pressed = inside(e);
+				// an open right-click menu drawn over the button gets the click
+				pressed = !client.isMenuOpen() && inside(e);
 				if (pressed)
 				{
 					e.consume();
