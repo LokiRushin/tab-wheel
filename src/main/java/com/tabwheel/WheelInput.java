@@ -51,6 +51,7 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	static final int SIDE_BUTTON_HISTORY_SIZE = 8;
 
 	private final Controller c;
+	private final boolean x11;
 	private final int[] sideButtonHistory = new int[SIDE_BUTTON_HISTORY_SIZE];
 	private int nextSideButton;
 	private int sideButtonCount;
@@ -72,7 +73,14 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 
 	public WheelInput(Controller c)
 	{
+		this(c, MouseButton.X11);
+	}
+
+	/** {@code x11}: the platform's side-button numbering (see {@link MouseButton#X11}); tests pick one. */
+	WheelInput(Controller c, boolean x11)
+	{
 		this.c = c;
+		this.x11 = x11;
 	}
 
 	/** Forget any hold in progress (focus lost, logout, plugin off). A chosen button's later release is still swallowed. */
@@ -112,12 +120,17 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	private boolean chosen(int button)
 	{
 		MouseButton b = c.mouseButton();
-		return b != null && b.matches(button);
+		return b != null && b.matches(button, x11);
 	}
 
+	/**
+	 * Swallowed without starting anything: the chosen button's number on the other platform (on X11 that is
+	 * horizontal scroll), or with "block unused side buttons" any other side button.
+	 */
 	private boolean blocked(int button)
 	{
-		return MouseButton.side(button) && c.blockUnusedSideButtons();
+		MouseButton b = c.mouseButton();
+		return (b != null && b.anyPlatform(button)) || (MouseButton.side(button) && c.blockUnusedSideButtons());
 	}
 
 	/** Extra buttons that reached this listener, before Tab Wheel maps or consumes them. */

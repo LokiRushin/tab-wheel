@@ -92,7 +92,7 @@ public class WheelInputTest
 	public void setUp()
 	{
 		c = new FakeController();
-		in = new WheelInput(c);
+		in = new WheelInput(c, false); // Windows / macOS numbering unless a test picks X11
 	}
 
 	/** Headless AWT refuses real MouseEvents for buttons 4+, so events are mocks; consume() is verified. */
@@ -149,6 +149,7 @@ public class WheelInputTest
 	public void linuxSideButtonNumbersWork()
 	{
 		// Linux (X11 / Xwayland): the back side button arrives as AWT button 6, forward as 7
+		in = new WheelInput(c, true);
 		MouseEvent p = mouse(6, 100, 110);
 		in.mousePressed(p);
 		verify(p).consume();
@@ -163,6 +164,94 @@ public class WheelInputTest
 		in.mousePressed(f);
 		verify(f).consume(); // the unused side button (forward) is blocked the same way
 		assertEquals(2, c.calls.size());
+	}
+
+	/** One horizontal scroll notch on X11: press + release of AWT 4 (left) or 5 (right) at the same point. */
+	private void scrollNotch(int button, boolean expectConsumed)
+	{
+		MouseEvent p = mouse(button, 100, 100, 1000, 0), r = mouse(button, 100, 100, 1003, 0), k = mouse(button, 100, 100, 1003, 0);
+		in.mousePressed(p);
+		in.mouseReleased(r);
+		in.mouseClicked(k);
+		if (expectConsumed)
+		{
+			verify(p).consume();
+			verify(r).consume();
+			verify(k).consume();
+		}
+		else
+		{
+			verify(p, never()).consume();
+			verify(r, never()).consume();
+			verify(k, never()).consume();
+		}
+	}
+
+	@Test
+	public void linuxHorizontalScrollIsNotTheSideButton()
+	{
+		in = new WheelInput(c, true);
+		c.block = false; // side buttons need RuneLite's blocking off, so this is the real setup
+		c.button = MouseButton.BACK;
+		scrollNotch(4, true); // swallowed (the game would take it for a left click) but starts nothing
+		assertTrue(c.calls.isEmpty());
+		c.button = MouseButton.FORWARD;
+		scrollNotch(5, true);
+		assertTrue(c.calls.isEmpty());
+		// the real side button still works
+		in.mousePressed(mouse(7, 10, 10));
+		in.mouseReleased(mouse(7, 10, 10));
+		assertEquals(List.of("begin 10,10", "end 10,10"), c.calls);
+	}
+
+	@Test
+	public void linuxOtherScrollDirectionUntouchedWithoutBlocking()
+	{
+		// unchanged from before: with blocking off, the other direction is not ours to swallow
+		in = new WheelInput(c, true);
+		c.block = false;
+		c.button = MouseButton.BACK;
+		scrollNotch(5, false);
+		assertTrue(c.calls.isEmpty());
+	}
+
+	@Test
+	public void windowsButtonsSixAndSevenStartNothing()
+	{
+		c.block = false;
+		c.button = MouseButton.BACK;
+		scrollNotch(6, true); // the X11 number of the chosen button: swallowed, no wheel
+		assertTrue(c.calls.isEmpty());
+		in.mousePressed(mouse(4, 1, 1));
+		assertEquals(List.of("begin 1,1"), c.calls);
+	}
+
+	@Test
+	public void buttonNumbersPerPlatform()
+	{
+		assertTrue(MouseButton.BACK.matches(4, false));
+		assertFalse(MouseButton.BACK.matches(6, false));
+		assertTrue(MouseButton.BACK.matches(6, true));
+		assertFalse(MouseButton.BACK.matches(4, true));
+		assertTrue(MouseButton.FORWARD.matches(5, false));
+		assertFalse(MouseButton.FORWARD.matches(7, false));
+		assertTrue(MouseButton.FORWARD.matches(7, true));
+		assertFalse(MouseButton.FORWARD.matches(5, true));
+		assertTrue(MouseButton.MIDDLE.matches(2, true));
+		assertTrue(MouseButton.MIDDLE.matches(2, false));
+		assertFalse(MouseButton.NONE.matches(0, true));
+		assertTrue(MouseButton.BACK.anyPlatform(4) && MouseButton.BACK.anyPlatform(6) && !MouseButton.BACK.anyPlatform(5));
+		assertTrue(MouseButton.side(4) && MouseButton.side(7) && !MouseButton.side(3) && !MouseButton.side(8));
+	}
+
+	@Test
+	public void platformFromOsName()
+	{
+		assertTrue(MouseButton.x11("Linux"));
+		assertTrue(MouseButton.x11("FreeBSD"));
+		assertFalse(MouseButton.x11("Windows 11"));
+		assertFalse(MouseButton.x11("Mac OS X"));
+		assertFalse(MouseButton.x11(null));
 	}
 
 	@Test

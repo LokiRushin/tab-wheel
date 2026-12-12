@@ -85,7 +85,7 @@ public class TabWheelPluginLifecycleTest
 		p.controller = new WheelController(client, ct, new TabWheelConfig()
 		{
 		}, tabs, new TabHistory(), () -> now[0]);
-		p.input = new WheelInput(p.controller);
+		p.input = new WheelInput(p.controller, false);
 		p.hider = new TabHider(tabs);
 		p.chatFold = new ChatFold(client, tabs, folded -> {});
 		p.controller.onClientTick();
@@ -152,7 +152,7 @@ public class TabWheelPluginLifecycleTest
 		p.controller = new WheelController(client, ct, new TabWheelConfig()
 		{
 		}, tabs, new TabHistory(), () -> now[0]);
-		p.input = new WheelInput(p.controller);
+		p.input = new WheelInput(p.controller, false);
 		TabHider old = new TabHider(tabs);
 		p.hider = old;
 		Widget row = chatRow(client);
@@ -174,7 +174,7 @@ public class TabWheelPluginLifecycleTest
 		p.controller = new WheelController(client, ct, new TabWheelConfig()
 		{
 		}, tabs, new TabHistory(), () -> now[0]);
-		p.input = new WheelInput(p.controller);
+		p.input = new WheelInput(p.controller, false);
 		p.hider = new TabHider(tabs);
 		p.chatFold.setEnabled(true);
 		p.chatFold.apply();
