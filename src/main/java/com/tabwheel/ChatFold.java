@@ -10,6 +10,8 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -46,6 +48,11 @@ final class ChatFold extends Overlay
 	private volatile boolean enabled;
 	private volatile boolean folded;
 	private volatile Rectangle button;
+	private static final int ART_PAD = 2;
+	private final BufferedImage[] arts = new BufferedImage[4]; // by folded/hover, client thread
+	private int artWidth = -1;
+	private int artHeight = -1;
+	private int artBuilds;
 
 	private final MouseListener mouse = new MouseAdapter()
 	{
@@ -265,20 +272,47 @@ final class ChatFold extends Overlay
 		{
 			Point mousePosition = client.getMouseCanvasPosition();
 			boolean hover = mousePosition != null && bounds.contains(mousePosition.getX(), mousePosition.getY());
-			Graphics2D g = (Graphics2D) graphics.create();
+			graphics.drawImage(art(bounds.width, bounds.height, folded, hover), bounds.x - ART_PAD, bounds.y - ART_PAD, null);
+		}
+		return null;
+	}
+
+	/** The button drawn once per size and state (client thread); the outline reaches a pixel past the bounds. */
+	private BufferedImage art(int width, int height, boolean folded, boolean hover)
+	{
+		if (width != artWidth || height != artHeight)
+		{
+			Arrays.fill(arts, null);
+			artWidth = width;
+			artHeight = height;
+		}
+		int slot = (folded ? 2 : 0) + (hover ? 1 : 0);
+		BufferedImage img = arts[slot];
+		if (img == null)
+		{
+			img = new BufferedImage(width + 2 * ART_PAD, height + 2 * ART_PAD, BufferedImage.TYPE_INT_ARGB_PRE);
+			Graphics2D g = img.createGraphics();
 			try
 			{
-				drawButton(g, bounds, hover);
+				drawButton(g, new Rectangle(ART_PAD, ART_PAD, width, height), hover, folded);
 			}
 			finally
 			{
 				g.dispose();
 			}
+			arts[slot] = img;
+			artBuilds++;
 		}
-		return null;
+		return img;
 	}
 
-	private void drawButton(Graphics2D g, Rectangle b, boolean hover)
+	/** How many button images were drawn (tests). */
+	int artBuilds()
+	{
+		return artBuilds;
+	}
+
+	static void drawButton(Graphics2D g, Rectangle b, boolean hover, boolean folded)
 	{
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		RoundRectangle2D background = new RoundRectangle2D.Float(b.x, b.y, b.width, b.height, 6, 6);

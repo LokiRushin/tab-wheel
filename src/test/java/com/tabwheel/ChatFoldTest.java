@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.awt.Canvas;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
@@ -295,6 +296,74 @@ public class ChatFoldTest
 		assertFalse(GameTabs.inGame(GameState.HOPPING));
 		assertFalse(GameTabs.inGame(GameState.CONNECTION_LOST));
 		assertFalse(GameTabs.inGame(null));
+	}
+
+	private BufferedImage renderAt(int mx, int my)
+	{
+		when(client.getMouseCanvasPosition()).thenReturn(new net.runelite.api.Point(mx, my));
+		BufferedImage image = new BufferedImage(40, 520, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = image.createGraphics();
+		graphics.setColor(new Color(0x3a2e22)); // chatbox-ish brown under the button
+		graphics.fillRect(0, 0, 40, 520);
+		fold.render(graphics);
+		graphics.dispose();
+		return image;
+	}
+
+	private static BufferedImage drawnDirectly(Rectangle b, boolean hover, boolean folded)
+	{
+		BufferedImage image = new BufferedImage(40, 520, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = image.createGraphics();
+		graphics.setColor(new Color(0x3a2e22));
+		graphics.fillRect(0, 0, 40, 520);
+		ChatFold.drawButton(graphics, b, hover, folded);
+		graphics.dispose();
+		return image;
+	}
+
+	private static void assertClose(String what, BufferedImage want, BufferedImage got)
+	{
+		int worst = 0;
+		for (int y = 0; y < want.getHeight(); y++)
+		{
+			for (int x = 0; x < want.getWidth(); x++)
+			{
+				int a = want.getRGB(x, y), b = got.getRGB(x, y);
+				for (int shift = 0; shift < 32; shift += 8)
+				{
+					worst = Math.max(worst, Math.abs((a >>> shift & 0xff) - (b >>> shift & 0xff)));
+				}
+			}
+		}
+		assertTrue(what + ": channel off by " + worst, worst <= 1); // through an image: 8-bit rounding, at most 1 per channel
+	}
+
+	@Test
+	public void buttonArtIsDrawnOncePerSizeAndLooksTheSame()
+	{
+		fold.setEnabled(true);
+		fold.apply();
+		Rectangle b = new Rectangle(2, 481, 21, 21); // 23-high row at y 480: a 21 px button
+		for (boolean folded : new boolean[]{false, true})
+		{
+			fold.setFolded(folded);
+			fold.apply();
+			assertClose("folded=" + folded + " normal", drawnDirectly(b, false, folded), renderAt(300, 10));
+			assertClose("folded=" + folded + " hover", drawnDirectly(b, true, folded), renderAt(10, BUTTON_Y));
+		}
+		assertEquals(4, fold.artBuilds());
+		for (int i = 0; i < 5; i++)
+		{
+			renderAt(10, BUTTON_Y);
+			renderAt(300, 10);
+		}
+		assertEquals("every frame after the first reuses the art", 4, fold.artBuilds());
+
+		when(row.getHeight()).thenReturn(19); // a new button size draws again
+		fold.apply();
+		renderAt(300, 10);
+		assertEquals(5, fold.artBuilds());
+		assertClose("new size", drawnDirectly(new Rectangle(2, 481, 17, 17), false, true), renderAt(300, 10));
 	}
 
 	@Test
