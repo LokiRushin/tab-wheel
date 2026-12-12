@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.runelite.api.Client;
-import net.runelite.api.GameState;
 import net.runelite.api.Point;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
@@ -147,7 +146,7 @@ final class ChatFold extends Overlay
 
 	void apply()
 	{
-		if (!enabled || client.getGameState() != GameState.LOGGED_IN || !gameTabs.hideableLayout())
+		if (!enabled || !GameTabs.inGame(client.getGameState()) || !gameTabs.hideableLayout())
 		{
 			restore();
 			return;

@@ -379,16 +379,16 @@ public class TabWheelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged e)
 	{
 		GameState s = e.getGameState();
-		if (running && s != GameState.LOGGED_IN)
-		{
-			chatFold.restore();
-		}
 		if (s == GameState.LOADING)
 		{
-			return; // map load (region change, teleport): still in game, keep the hold
+			return; // map load (region change, teleport): still in game, keep the hold and the folded chat
 		}
-		if (s != GameState.LOGGED_IN)
+		if (!GameTabs.inGame(s))
 		{
+			if (running)
+			{
+				chatFold.restore();
+			}
 			input.cancel();
 			controller.cancel();
 			if (s == GameState.LOGIN_SCREEN || s == GameState.HOPPING)

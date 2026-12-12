@@ -262,6 +262,42 @@ public class ChatFoldTest
 	}
 
 	@Test
+	public void mapLoadKeepsTheChatFolded()
+	{
+		Widget all = filter(InterfaceID.Chatbox.CHAT_ALL, 5, 56);
+		fold.setEnabled(true);
+		fold.setFolded(true);
+		fold.apply();
+		assertTrue(row.isSelfHidden());
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		fold.apply();
+		assertTrue("a map load is still in game: the row stays folded", row.isSelfHidden());
+		verify(row).setHidden(true);
+		verify(row, never()).setHidden(false);
+
+		// unfolded: the filter buttons keep their shifted place through the load, no back-and-forth
+		fold.setFolded(false);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		fold.apply();
+		assertEquals(433, all.getOriginalX());
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		fold.apply();
+		assertEquals(433, all.getOriginalX());
+		verify(all).setOriginalX(anyInt());
+	}
+
+	@Test
+	public void inGameMeansLoggedInOrLoading()
+	{
+		assertTrue(GameTabs.inGame(GameState.LOGGED_IN));
+		assertTrue(GameTabs.inGame(GameState.LOADING));
+		assertFalse(GameTabs.inGame(GameState.LOGIN_SCREEN));
+		assertFalse(GameTabs.inGame(GameState.HOPPING));
+		assertFalse(GameTabs.inGame(GameState.CONNECTION_LOST));
+		assertFalse(GameTabs.inGame(null));
+	}
+
+	@Test
 	public void paintsTheButtonOnlyWhileTheRowIsAvailable()
 	{
 		BufferedImage image = new BufferedImage(32, 503, BufferedImage.TYPE_INT_ARGB);

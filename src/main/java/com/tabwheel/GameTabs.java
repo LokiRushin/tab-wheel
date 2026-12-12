@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
@@ -93,6 +94,12 @@ public final class GameTabs
 	}
 
 	private final Client client;
+
+	/** Logged in, or a map load (region change, teleport) while logged in: still in game. */
+	static boolean inGame(GameState s)
+	{
+		return s == GameState.LOGGED_IN || s == GameState.LOADING;
+	}
 
 	public GameTabs(Client client)
 	{

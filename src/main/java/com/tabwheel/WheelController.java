@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import net.runelite.api.Client;
-import net.runelite.api.GameState;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
@@ -91,8 +90,7 @@ public final class WheelController implements WheelInput.Controller
 	/** Client thread, every client tick. Returns whether the preview's game state changed. */
 	public boolean onClientTick()
 	{
-		GameState gs = client.getGameState();
-		boolean loggedIn = gs == GameState.LOGGED_IN || gs == GameState.LOADING; // a map load is still in game
+		boolean loggedIn = GameTabs.inGame(client.getGameState());
 		int panel = gameTabs.openPanel();
 		history.onPanel(panel);
 		Set<Tab> ours = hiddenByUs;

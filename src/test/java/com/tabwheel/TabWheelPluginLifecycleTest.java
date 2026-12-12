@@ -106,6 +106,13 @@ public class TabWheelPluginLifecycleTest
 		verify(client, never()).createScriptEventBuilder(any(Object[].class));
 	}
 
+	private static net.runelite.api.events.GameStateChanged gameState(GameState s)
+	{
+		net.runelite.api.events.GameStateChanged e = new net.runelite.api.events.GameStateChanged();
+		e.setGameState(s);
+		return e;
+	}
+
 	private static void set(Object o, String field, Object v) throws Exception
 	{
 		java.lang.reflect.Field f = o.getClass().getDeclaredField(field);
@@ -227,6 +234,14 @@ public class TabWheelPluginLifecycleTest
 		plugin.onConfigChanged(chatSetting(TabWheelConfig.CHAT_FOLDED));
 		plugin.onBeforeRender(new BeforeRender());
 		assertTrue(row.isSelfHidden());
+
+		// a map load keeps it folded; leaving the game shows the row again
+		plugin.onGameStateChanged(gameState(GameState.LOADING));
+		assertTrue(row.isSelfHidden());
+		plugin.onGameStateChanged(gameState(GameState.LOGIN_SCREEN));
+		assertFalse(row.isSelfHidden());
+		plugin.onBeforeRender(new BeforeRender());
+		assertTrue(row.isSelfHidden()); // the client mock still says LOGGED_IN: folded again
 
 		when(config.chatFold()).thenReturn(false);
 		plugin.onConfigChanged(chatSetting(TabWheelConfig.CHAT_FOLD));
