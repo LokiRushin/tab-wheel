@@ -1,7 +1,7 @@
 package com.tabwheel;
 
 import java.util.Locale;
-import net.runelite.api.SpriteID;
+import net.runelite.api.gameval.SpriteID;
 
 /**
  * The 14 side-panel tabs, in the game's own order. The ordinal is the value the game keeps in
@@ -9,20 +9,20 @@ import net.runelite.api.SpriteID;
  */
 public enum Tab
 {
-	COMBAT("Combat", SpriteID.TAB_COMBAT),
-	SKILLS("Skills", SpriteID.TAB_STATS),
-	QUESTS("Quests", SpriteID.TAB_QUESTS),
-	INVENTORY("Inventory", SpriteID.TAB_INVENTORY),
-	EQUIPMENT("Equipment", SpriteID.TAB_EQUIPMENT),
-	PRAYER("Prayer", SpriteID.TAB_PRAYER),
-	MAGIC("Magic", SpriteID.TAB_MAGIC),
-	CLAN("Clan", SpriteID.TAB_CLAN_CHAT),
-	ACCOUNT("Account", SpriteID.TAB_QUESTS_BROWN_CHARACTER_SUMMARY),
-	FRIENDS("Friends", SpriteID.TAB_FRIENDS),
-	LOGOUT("Logout", SpriteID.TAB_LOGOUT),
-	SETTINGS("Settings", SpriteID.TAB_OPTIONS),
-	EMOTES("Emotes", SpriteID.TAB_EMOTES),
-	MUSIC("Music", SpriteID.TAB_MUSIC);
+	COMBAT("Combat", SpriteID.SideIcons.COMBAT),
+	SKILLS("Skills", SpriteID.SideIcons.STATS),
+	QUESTS("Quests", SpriteID.SideiconsInterface.QUESTS),
+	INVENTORY("Inventory", SpriteID.SideIcons.INVENTORY),
+	EQUIPMENT("Equipment", SpriteID.SideIcons.EQUIPMENT),
+	PRAYER("Prayer", SpriteID.SideiconsInterface.PRAYER),
+	MAGIC("Magic", SpriteID.SideiconsInterface.MAGIC),
+	CLAN("Clan", SpriteID.SideiconsInterface.CLAN),
+	ACCOUNT("Account", SpriteID.SideiconsInterface.CHARACTER_SUMMARY),
+	FRIENDS("Friends", SpriteID.SideiconsInterface.FRIENDS),
+	LOGOUT("Logout", SpriteID.SideIcons.LOGOUT),
+	SETTINGS("Settings", SpriteID.SideIcons.OPTIONS),
+	EMOTES("Emotes", SpriteID.SideIcons.EMOTES),
+	MUSIC("Music", SpriteID.SideIcons.MUSIC);
 
 	/** values() once; shared, never modify. */
 	static final Tab[] ALL = values();
