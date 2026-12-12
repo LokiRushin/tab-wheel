@@ -42,6 +42,7 @@ public class WheelControllerTest
 	private String order = "combat,skills,quests,clan";
 	private Placement placement = Placement.POINTER;
 	private int size = 100;
+	private net.runelite.client.config.Keybind shortcut = net.runelite.client.config.Keybind.NOT_SET;
 	private int panel = -1;
 	private TabHistory history;
 	private WheelController wc;
@@ -99,6 +100,12 @@ public class WheelControllerTest
 			public int size()
 			{
 				return size;
+			}
+
+			@Override
+			public net.runelite.client.config.Keybind shortcutKey()
+			{
+				return shortcut;
 			}
 		};
 		history = new TabHistory();
@@ -171,6 +178,7 @@ public class WheelControllerTest
 		when(client.getWidget(InterfaceID.ToplevelPreEoc.MINIMAP)).thenReturn(map);
 		wc.onClientTick();
 		wc.begin(300, 300);
+		wc.onClientTick(); // the wheel shows 100 ms (5 client ticks) after the press
 		now = 120;
 		WheelView v = wc.view();
 		assertEquals(575, v.cx);
@@ -263,6 +271,7 @@ public class WheelControllerTest
 	public void viewNullBeforeDelay()
 	{
 		wc.begin(100, 100);
+		wc.onClientTick();
 		now = 50;
 		assertNull(wc.view());
 		now = 100;
@@ -323,6 +332,7 @@ public class WheelControllerTest
 	@Test
 	public void typingTargetFromChatbox()
 	{
+		shortcut = new net.runelite.client.config.Keybind(java.awt.event.KeyEvent.VK_G, 0);
 		assertFalse(wc.typingTarget());
 		Widget chat = mock(Widget.class);
 		when(chat.getOnKeyListener()).thenReturn(new Object[]{1});
@@ -337,6 +347,81 @@ public class WheelControllerTest
 		when(client.getVarcIntValue(5)).thenReturn(11); // MESLAYERMODE: a search box is open
 		wc.onClientTick();
 		assertTrue(wc.typingTarget());
+	}
+
+	@Test
+	public void closedWheelReadsNoTabWidgets()
+	{
+		placement = Placement.MINIMAP;
+		org.mockito.Mockito.clearInvocations(client);
+		for (int i = 0; i < 5; i++)
+		{
+			wc.onClientTick();
+		}
+		for (int id : STONES_164)
+		{
+			org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).getWidget(id);
+		}
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).getWidget(InterfaceID.ToplevelPreEoc.MINIMAP);
+		// no shortcut key set: chat typing is not looked at either
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).getFocusedInputFieldWidget();
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).getWidget(InterfaceID.Chatbox.UNIVERSE);
+		// still read every tick: in game, and the open panel (tap history)
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.times(5)).getGameState();
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.times(5)).getVarcIntValue(171);
+	}
+
+	@Test
+	public void holdRefreshesTabsBeforeTheWheelShows()
+	{
+		// closed: the game hides Skills, nobody looks
+		when(stones.get(Tab.SKILLS).isHidden()).thenReturn(true);
+		when(stones.get(Tab.SKILLS).isSelfHidden()).thenReturn(true);
+		wc.onClientTick();
+		wc.begin(100, 100);
+		wc.onClientTick(); // first tick of the hold
+		now = 100;
+		WheelView v = wc.view();
+		assertTrue(v.usable[0]);
+		assertFalse("greyed from the first visible frame", v.usable[1]);
+		// and while held it keeps following the game
+		when(stones.get(Tab.SKILLS).isHidden()).thenReturn(false);
+		wc.onClientTick();
+		assertTrue(wc.view().usable[1]);
+		wc.cancel();
+		// closed again: no more reads
+		org.mockito.Mockito.clearInvocations(client);
+		wc.onClientTick();
+		org.mockito.Mockito.verify(client, org.mockito.Mockito.never()).getWidget(STONES_164[1]);
+	}
+
+	@Test
+	public void previewShowingKeepsTabsCurrent()
+	{
+		List<Tab> all = java.util.Arrays.asList(Tab.ALL);
+		wc.setPanelShowing(true);
+		wc.onClientTick();
+		assertTrue(wc.previewView(50, 50, 40, all).usable[Tab.MAGIC.ordinal()]);
+		when(stones.get(Tab.MAGIC).isHidden()).thenReturn(true);
+		when(stones.get(Tab.MAGIC).isSelfHidden()).thenReturn(true);
+		assertTrue("a tab the game stopped offering changes the preview", wc.onClientTick());
+		assertFalse(wc.previewView(50, 50, 40, all).usable[Tab.MAGIC.ordinal()]);
+		assertFalse("nothing changed", wc.onClientTick());
+	}
+
+	@Test
+	public void previewOpenedLaterCatchesUp()
+	{
+		List<Tab> all = java.util.Arrays.asList(Tab.ALL);
+		wc.setPanelShowing(true);
+		wc.onClientTick();
+		wc.setPanelShowing(false);
+		when(stones.get(Tab.MAGIC).isHidden()).thenReturn(true);
+		when(stones.get(Tab.MAGIC).isSelfHidden()).thenReturn(true);
+		assertFalse("hidden panel: not looked at", wc.onClientTick());
+		wc.setPanelShowing(true);
+		assertTrue("the first tick after the panel opens brings it up to date", wc.onClientTick());
+		assertFalse(wc.previewView(50, 50, 40, all).usable[Tab.MAGIC.ordinal()]);
 	}
 
 	@Test

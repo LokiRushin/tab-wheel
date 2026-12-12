@@ -91,6 +91,16 @@ public class TabWheelPanelTest
 	}
 
 	@Test
+	public void showingThePanelTellsTheController() throws Exception
+	{
+		assertFalse(wheel.panelShowing());
+		SwingUtilities.invokeAndWait(panel::onActivate);
+		assertTrue(wheel.panelShowing());
+		SwingUtilities.invokeAndWait(panel::onDeactivate);
+		assertFalse(wheel.panelShowing());
+	}
+
+	@Test
 	public void toggleWritesOrderAndUpdatesThePreview() throws Exception
 	{
 		SwingUtilities.invokeAndWait(() -> {

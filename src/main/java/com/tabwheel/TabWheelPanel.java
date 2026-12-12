@@ -79,11 +79,14 @@ public final class TabWheelPanel extends PluginPanel
 		}
 	};
 
+	private final WheelController controller;
+
 	public TabWheelPanel(ConfigManager configManager, TabWheelConfig config, WheelController controller,
 		Function<Tab, BufferedImage> icons, Runnable copyBugReport)
 	{
 		this.configManager = configManager;
 		this.icons = icons;
+		this.controller = controller;
 		preview = new WheelPreview(controller, config, this::tabIcon, System::nanoTime);
 		setLayout(new BorderLayout(0, 6));
 		setBorder(new EmptyBorder(PADDING, PADDING, PADDING, PADDING));
@@ -407,9 +410,17 @@ public final class TabWheelPanel extends PluginPanel
 		}
 	}
 
+	/** Shown: the controller keeps the preview's game state and the icons current while this is up. */
+	@Override
+	public void onActivate()
+	{
+		controller.setPanelShowing(true);
+	}
+
 	@Override
 	public void onDeactivate()
 	{
+		controller.setPanelShowing(false);
 		cancelDrag();
 		preview.clearHighlight();
 	}

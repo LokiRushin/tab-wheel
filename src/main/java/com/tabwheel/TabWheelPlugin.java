@@ -301,7 +301,7 @@ public class TabWheelPlugin extends Plugin
 		{
 			input.tick(System.currentTimeMillis());
 			boolean viewChanged = controller.onClientTick();
-			if (collectPanelIcons())
+			if (controller.panelShowing() && collectPanelIcons())
 			{
 				updatePanel(TabWheelPanel::refreshIcons);
 			}
@@ -312,11 +312,11 @@ public class TabWheelPlugin extends Plugin
 		}
 	}
 
-	/** Copy the same icons the overlay uses, including changes to the live widgets. Client thread. */
+	/** Copy the same icons the overlay uses, including changes to the live widgets. Client thread, while the panel shows. */
 	private boolean collectPanelIcons()
 	{
 		boolean changed = false;
-		for (Tab t : Tab.values())
+		for (Tab t : Tab.ALL)
 		{
 			BufferedImage b = icon(t);
 			if (b != null && panelIcons.get(t) != b)

@@ -304,6 +304,10 @@ public class TabWheelPluginLifecycleTest
 			verify(toolbar).addNavigation(button.capture());
 			TabWheelPanel panel = (TabWheelPanel) button.getValue().getPanel();
 			plugin.onClientTick(new ClientTick());
+			// side panel not open: its icons are not collected
+			verify(sprites, never()).getSprite(Tab.INVENTORY.defaultSprite(), 0);
+			SwingUtilities.invokeAndWait(panel::onActivate); // RuneLite calls this when the panel is shown
+			plugin.onClientTick(new ClientTick());
 			SwingUtilities.invokeAndWait(() -> {
 				WheelPreview preview = preview(panel);
 				preview.setSize(164, 164);

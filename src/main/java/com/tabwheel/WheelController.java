@@ -68,6 +68,7 @@ public final class WheelController implements WheelInput.Controller
 	private volatile List<Tab> slices = Collections.emptyList();
 	private volatile Set<Tab> hiddenByUs = Collections.emptySet();
 	private Set<Tab> lastHiddenGiven; // client thread
+	private volatile boolean panelShowing;
 	private volatile Snapshot snap = new Snapshot(false, false, new boolean[Tab.ALL.length], null, null, 0, 0);
 
 	public WheelController(Client client, ClientThread clientThread, TabWheelConfig config, GameTabs gameTabs,
@@ -88,25 +89,68 @@ public final class WheelController implements WheelInput.Controller
 		slices = Collections.unmodifiableList(WheelOrder.enabled(WheelOrder.parse(config.order())));
 	}
 
-	/** Client thread, every client tick. Returns whether the preview's game state changed. */
+	/**
+	 * Client thread, every client tick. Returns whether the preview's game state changed.
+	 *
+	 * The game state and the open panel are read every tick. Which tabs the game offers and where the minimap is are
+	 * read only while someone can see them (a hold is in progress, or the side panel's preview is showing): the wheel
+	 * appears 100 ms after the press, several ticks later, and a pick checks the tab again when it acts. Whether chat
+	 * takes typing is read only while a shortcut key is set.
+	 */
 	public boolean onClientTick()
 	{
 		boolean loggedIn = GameTabs.inGame(client.getGameState());
 		int panel = gameTabs.openPanel();
 		history.onPanel(panel);
-		Set<Tab> ours = hiddenByUs;
-		boolean[] usable = new boolean[Tab.ALL.length];
-		for (Tab t : Tab.ALL)
-		{
-			usable[t.ordinal()] = gameTabs.usable(t, ours);
-		}
-		Widget map = gameTabs.minimap();
-		Rectangle mapBounds = map == null ? null : map.getBounds();
 		Snapshot previous = snap;
+		boolean live = panelShowing || holding();
+		boolean[] usable = previous.usable;
+		Rectangle mapBounds = previous.minimap;
+		if (live)
+		{
+			Set<Tab> ours = hiddenByUs;
+			usable = new boolean[Tab.ALL.length];
+			for (Tab t : Tab.ALL)
+			{
+				usable[t.ordinal()] = gameTabs.usable(t, ours);
+			}
+			if (Arrays.equals(usable, previous.usable))
+			{
+				usable = previous.usable;
+			}
+			Widget map = config.placement() == Placement.MINIMAP ? gameTabs.minimap() : null;
+			mapBounds = map == null ? null : map.getBounds();
+		}
+		Keybind key = config.shortcutKey();
+		boolean typing = key != null && !Keybind.NOT_SET.equals(key) && typingNow();
 		Tab open = Tab.byPanel(panel);
-		snap = new Snapshot(loggedIn, typingNow(), usable, open, mapBounds,
-			client.getCanvasWidth(), client.getCanvasHeight());
-		return loggedIn != previous.loggedIn || (loggedIn && (open != previous.open || !Arrays.equals(usable, previous.usable)));
+		int w = client.getCanvasWidth();
+		int h = client.getCanvasHeight();
+		if (loggedIn != previous.loggedIn || typing != previous.typing || usable != previous.usable || open != previous.open
+			|| !java.util.Objects.equals(mapBounds, previous.minimap) || w != previous.canvasW || h != previous.canvasH)
+		{
+			snap = new Snapshot(loggedIn, typing, usable, open, mapBounds, w, h);
+		}
+		return loggedIn != previous.loggedIn || (loggedIn && (open != previous.open || usable != previous.usable));
+	}
+
+	/** EDT: the side panel (and its preview) was shown or hidden. */
+	void setPanelShowing(boolean showing)
+	{
+		panelShowing = showing;
+	}
+
+	boolean panelShowing()
+	{
+		return panelShowing;
+	}
+
+	private boolean holding()
+	{
+		synchronized (lock)
+		{
+			return gesture.active();
+		}
 	}
 
 	/** Ring Menu's typing check: a text prompt is open, or chat takes characters (not Key Remapping's idle lock). */
