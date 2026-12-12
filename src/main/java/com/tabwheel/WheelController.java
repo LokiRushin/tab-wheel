@@ -34,7 +34,7 @@ public final class WheelController implements WheelInput.Controller
 	{
 		final boolean loggedIn;
 		final boolean typing;
-		final boolean[] usable; // by Tab ordinal
+		final boolean[] usable; // by Tab ordinal; null = not read yet (shown as all available)
 		final Tab open;
 		final Rectangle minimap; // null = none or hidden
 		final int canvasW;
@@ -69,7 +69,7 @@ public final class WheelController implements WheelInput.Controller
 	private volatile Set<Tab> hiddenByUs = Collections.emptySet();
 	private Set<Tab> lastHiddenGiven; // client thread
 	private volatile boolean panelShowing;
-	private volatile Snapshot snap = new Snapshot(false, false, new boolean[Tab.ALL.length], null, null, 0, 0);
+	private volatile Snapshot snap = new Snapshot(false, false, null, null, null, 0, 0);
 
 	public WheelController(Client client, ClientThread clientThread, TabWheelConfig config, GameTabs gameTabs,
 		TabHistory history, LongSupplier clockMs)
@@ -381,7 +381,7 @@ public final class WheelController implements WheelInput.Controller
 	WheelView previewView(int cx, int cy, int radius, List<Tab> tabs)
 	{
 		Snapshot sn = snap;
-		return wheelView(cx, cy, radius, tabs, sn.loggedIn ? sn.usable : null, -1, sn.loggedIn ? sn.open : null);
+		return wheelView(cx, cy, radius, tabs, sn.loggedIn ? sn.usable : null, -1, sn.loggedIn ? sn.open : null); // null: all available
 	}
 
 	private static WheelView wheelView(int cx, int cy, int radius, List<Tab> tabs, boolean[] available, int hover, Tab open)

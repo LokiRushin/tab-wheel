@@ -410,6 +410,19 @@ public class WheelControllerTest
 	}
 
 	@Test
+	public void tabsNeverReadShowAsAvailable()
+	{
+		// logged in, panel closed and no hold yet: nothing was read, so nothing is drawn greyed
+		when(stones.get(Tab.MAGIC).isHidden()).thenReturn(true);
+		wc.onClientTick();
+		WheelView v = wc.previewView(50, 50, 40, java.util.Arrays.asList(Tab.ALL));
+		for (boolean u : v.usable)
+		{
+			assertTrue(u);
+		}
+	}
+
+	@Test
 	public void previewOpenedLaterCatchesUp()
 	{
 		List<Tab> all = java.util.Arrays.asList(Tab.ALL);
