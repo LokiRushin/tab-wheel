@@ -281,6 +281,39 @@ public class TabWheelPluginLifecycleTest
 	}
 
 	@Test
+	public void outOfGameFramesNeverAskForTheTopLevel() throws Exception
+	{
+		// RuneMod's client threw from getTopLevelInterfaceId() while it was still starting (seen 2026-12-09)
+		Client client = mock(Client.class);
+		when(client.getGameState()).thenReturn(GameState.STARTING);
+		when(client.getTopLevelInterfaceId()).thenThrow(new NullPointerException("interface not loaded yet"));
+		ClientThread clientThread = mock(ClientThread.class);
+		TabWheelConfig config = mock(TabWheelConfig.class);
+		when(config.order()).thenReturn(WheelOrder.DEFAULT);
+		when(config.hideTabButtons()).thenReturn(true);
+		when(config.chatFold()).thenReturn(true);
+		TabWheelPlugin plugin = new TabWheelPlugin();
+		set(plugin, "client", client);
+		set(plugin, "clientThread", clientThread);
+		set(plugin, "config", config);
+		set(plugin, "configManager", mock(ConfigManager.class));
+		set(plugin, "mouseManager", mock(MouseManager.class));
+		set(plugin, "keyManager", mock(KeyManager.class));
+		set(plugin, "overlayManager", mock(OverlayManager.class));
+		set(plugin, "spriteManager", mock(SpriteManager.class));
+		SwingUtilities.invokeAndWait(plugin::startUp);
+		for (GameState s : new GameState[]{GameState.STARTING, GameState.LOGIN_SCREEN, GameState.HOPPING, GameState.CONNECTION_LOST})
+		{
+			when(client.getGameState()).thenReturn(s);
+			plugin.onBeforeRender(new BeforeRender());
+			plugin.controller.setPanelShowing(true); // the side panel's preview is open at the login screen
+			plugin.onClientTick(new ClientTick());
+		}
+		verify(client, never()).getTopLevelInterfaceId();
+		SwingUtilities.invokeAndWait(plugin::shutDown);
+	}
+
+	@Test
 	public void previewRespondsToSettingsAndProfileEventsWithNoGameLoggedIn() throws Exception
 	{
 		Client client = mock(Client.class);

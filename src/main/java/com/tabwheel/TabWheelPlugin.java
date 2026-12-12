@@ -360,8 +360,13 @@ public class TabWheelPlugin extends Plugin
 	{
 		if (running)
 		{
-			hider.apply(config.hideTabButtons());
-			controller.setHiddenByUs(hider.hidden());
+			// out of the game there are no tabs to hide, and RuneMod's client throws from getTopLevelInterfaceId()
+			// while it is still starting
+			if (GameTabs.inGame(client.getGameState()))
+			{
+				hider.apply(config.hideTabButtons());
+				controller.setHiddenByUs(hider.hidden());
+			}
 			chatFold.apply();
 		}
 	}
@@ -532,7 +537,7 @@ public class TabWheelPlugin extends Plugin
 	/** The current widget's icon, or the standard tab sprite when the widget is unavailable. Client thread. */
 	private BufferedImage icon(Tab t)
 	{
-		Widget w = gameTabs.icon(t);
+		Widget w = GameTabs.inGame(client.getGameState()) ? gameTabs.icon(t) : null; // no tab widgets out of the game
 		int id = w == null ? -1 : w.getSpriteId();
 		BufferedImage live = id > 0 ? sprite(id) : null;
 		return live != null || id == t.defaultSprite() ? live : sprite(t.defaultSprite());

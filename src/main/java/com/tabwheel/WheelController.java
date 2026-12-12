@@ -103,7 +103,7 @@ public final class WheelController implements WheelInput.Controller
 		int panel = gameTabs.openPanel();
 		history.onPanel(panel);
 		Snapshot previous = snap;
-		boolean live = panelShowing || holding();
+		boolean live = loggedIn && (panelShowing || holding()); // out of the game: no tabs to read (shown as available)
 		boolean[] usable = previous.usable;
 		Rectangle mapBounds = previous.minimap;
 		if (live)
