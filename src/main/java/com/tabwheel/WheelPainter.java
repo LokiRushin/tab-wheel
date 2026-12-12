@@ -107,14 +107,16 @@ public final class WheelPainter
 	{
 		int size = 2 * half;
 		BufferedImage img = cached;
-		if (img == null || img.getWidth() != size)
+		cached = null; // until this drawing completes: an error part-way must not leave a half-drawn image as a hit
+		boolean reused = img != null && img.getWidth() == size;
+		if (!reused)
 		{
 			img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 		}
 		Graphics2D a = img.createGraphics();
 		try
 		{
-			if (img == cached)
+			if (reused)
 			{
 				a.setComposite(AlphaComposite.Clear); // start from a fully transparent image, as a new one is
 				a.fillRect(0, 0, size, size);
