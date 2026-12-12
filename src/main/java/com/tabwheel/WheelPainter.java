@@ -11,12 +11,20 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
  * Draws a {@link WheelView}: dark satin sectors on a black metal disc, the slice under the pointer lit in the
  * highlight colour with a glowing outer lip, the game's own tab icons, and the lit tab's name in the middle.
- * Geometry is the RM Crisp UI art (drawn at 3x there) at 1x, times {@code scale}. Stateless.
+ * Geometry is the RM Crisp UI art (drawn at 3x there) at 1x, times {@code scale}.
+ *
+ * The drawn wheel is kept and drawn again as is while nothing that changes its pixels changed (slices and their order,
+ * greyed tabs, the hovered slice, the open tab, size, colour, font, the icon images, the preview's fade). Position and
+ * opacity are applied when the kept image is drawn. One instance per thread: the overlay and the preview each own one.
  */
 public final class WheelPainter
 {
@@ -29,6 +37,20 @@ public final class WheelPainter
 	private static final double LIP_IN = 227 / 3.0;
 	private static final double HOVER_GROW = 1.06;
 	private static final int PAD = 4;
+
+	// the last drawn wheel and what it was drawn from
+	private BufferedImage cached;
+	private List<Tab> cachedSlices;
+	private boolean[] cachedUsable;
+	private int cachedHover;
+	private Tab cachedOpen;
+	private double cachedScale;
+	private Color cachedHighlight;
+	private Font cachedFont;
+	private BufferedImage[] cachedIcons;
+	private Tab cachedMoved;
+	private float cachedFade;
+	private int renders;
 
 	public void paint(Graphics2D g, WheelView v, double scale, float opacity, Color highlight,
 		Function<Tab, BufferedImage> icons, Font font)
@@ -44,32 +66,99 @@ public final class WheelPainter
 		{
 			return; // nothing to draw (a zero or negative radius would also ask for an image of no size, an error every frame)
 		}
-		double outer = OUTER * scale;
-		int half = (int) Math.ceil(outer) + PAD;
-		int size = 2 * half;
-		BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D a = img.createGraphics();
-		try
+		int half = (int) Math.ceil(OUTER * scale) + PAD;
+		BufferedImage[] iconImages = new BufferedImage[n];
+		for (int i = 0; i < n; i++)
 		{
-			a.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			a.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-			a.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-			a.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-			a.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-			drawWheel(a, half, scale, v, highlight, icons, font, moved, fade);
+			iconImages[i] = icons == null ? null : icons.apply(v.slices.get(i));
 		}
-		finally
+		if (cached == null || !sameInputs(v, scale, highlight, font, iconImages, moved, fade))
 		{
-			a.dispose();
+			render(v, half, scale, highlight, iconImages, font, moved, fade);
 		}
+		BufferedImage img = cached;
 		java.awt.Composite old = g.getComposite();
 		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, opacity))));
 		g.drawImage(img, v.cx - half, v.cy - half, null);
 		g.setComposite(old);
 	}
 
+	private boolean sameInputs(WheelView v, double scale, Color highlight, Font font, BufferedImage[] iconImages, Tab moved,
+		float fade)
+	{
+		if (v.hover != cachedHover || v.open != cachedOpen || scale != cachedScale || moved != cachedMoved
+			|| Float.compare(fade, cachedFade) != 0 || !v.slices.equals(cachedSlices) || !Arrays.equals(v.usable, cachedUsable)
+			|| !Objects.equals(highlight, cachedHighlight) || !Objects.equals(font, cachedFont))
+		{
+			return false;
+		}
+		for (int i = 0; i < iconImages.length; i++)
+		{
+			if (iconImages[i] != cachedIcons[i])
+			{
+				return false; // a new sprite (or one that finished loading)
+			}
+		}
+		return true;
+	}
+
+	private void render(WheelView v, int half, double scale, Color highlight, BufferedImage[] iconImages, Font font,
+		Tab moved, float fade)
+	{
+		int size = 2 * half;
+		BufferedImage img = cached;
+		if (img == null || img.getWidth() != size)
+		{
+			img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+		}
+		Graphics2D a = img.createGraphics();
+		try
+		{
+			if (img == cached)
+			{
+				a.setComposite(AlphaComposite.Clear); // start from a fully transparent image, as a new one is
+				a.fillRect(0, 0, size, size);
+				a.setComposite(AlphaComposite.SrcOver);
+			}
+			a.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			a.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+			a.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+			a.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			a.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			drawWheel(a, half, scale, v, highlight, iconImages, font, moved, fade);
+		}
+		finally
+		{
+			a.dispose();
+		}
+		cached = img;
+		cachedSlices = new ArrayList<>(v.slices);
+		cachedUsable = v.usable.clone();
+		cachedHover = v.hover;
+		cachedOpen = v.open;
+		cachedScale = scale;
+		cachedHighlight = highlight;
+		cachedFont = font;
+		cachedIcons = iconImages;
+		cachedMoved = moved;
+		cachedFade = fade;
+		renders++;
+	}
+
+	/** How many times the wheel was drawn from scratch (tests). */
+	int renders()
+	{
+		return renders;
+	}
+
+	/** The kept image (tests). */
+	BufferedImage cachedImage()
+	{
+		return cached;
+	}
+
 	private static void drawWheel(Graphics2D g, double c, double s, WheelView v, Color highlight,
-		Function<Tab, BufferedImage> icons, Font font, Tab moved, float fade)
+		BufferedImage[] iconImages, Font font, Tab moved, float fade)
 	{
 		int n = v.slices.size();
 		double step = 360.0 / n;
@@ -134,7 +223,7 @@ public final class WheelPainter
 		double room = 2 * Math.PI * ICON_AT * s / n * 0.86;
 		for (int i = 0; i < n; i++)
 		{
-			BufferedImage ic = icons == null ? null : icons.apply(v.slices.get(i));
+			BufferedImage ic = iconImages[i];
 			if (ic == null)
 			{
 				continue;
