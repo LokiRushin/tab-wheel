@@ -500,6 +500,9 @@ public class TabWheelPlugin extends Plugin
 		}
 		else if (RuneLiteConfig.GROUP_NAME.equals(e.getGroup()) && "blockExtraMouseButtons".equals(e.getKey()))
 		{
+			// switched on mid-hold, the side button's release never reaches us: drop the hold
+			input.cancel();
+			controller.cancel();
 			hintShown = false;
 			clientThread.invoke(this::sideButtonHint);
 		}

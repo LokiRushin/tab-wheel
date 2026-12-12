@@ -106,6 +106,35 @@ public class TabWheelPluginLifecycleTest
 		verify(client, never()).createScriptEventBuilder(any(Object[].class));
 	}
 
+	@Test
+	public void blockingSideButtonsMidHoldDropsTheHold() throws Exception
+	{
+		Client client = mock(Client.class);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getTopLevelInterfaceId()).thenReturn(InterfaceID.TOPLEVEL_PRE_EOC);
+		when(client.getCanvasWidth()).thenReturn(765);
+		when(client.getCanvasHeight()).thenReturn(503);
+		when(client.getVarcIntValue(171)).thenReturn(-1);
+		long[] now = {0};
+		GameTabs tabs = new GameTabs(client);
+		TabWheelPlugin p = new TabWheelPlugin();
+		set(p, "clientThread", mock(ClientThread.class));
+		p.controller = new WheelController(client, mock(ClientThread.class), new TabWheelConfig()
+		{
+		}, tabs, new TabHistory(), () -> now[0]);
+		p.input = new WheelInput(p.controller, false);
+		p.controller.onClientTick();
+		p.input.mousePressed(mouse(4, 100, 100));
+		now[0] = 150;
+		assertNotNull(p.controller.view());
+
+		ConfigChanged block = new ConfigChanged();
+		block.setGroup(net.runelite.client.config.RuneLiteConfig.GROUP_NAME);
+		block.setKey("blockExtraMouseButtons");
+		p.onConfigChanged(block);
+		assertNull("the wheel does not stay stuck open", p.controller.view());
+	}
+
 	private static net.runelite.api.events.GameStateChanged gameState(GameState s)
 	{
 		net.runelite.api.events.GameStateChanged e = new net.runelite.api.events.GameStateChanged();
