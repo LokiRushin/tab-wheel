@@ -22,6 +22,17 @@ public class BugReportTest
 	}
 
 	@Test
+	public void reportedVersionIsTheBuildVersion() throws Exception
+	{
+		// gradle runs tests from the project directory
+		String gradle = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("build.gradle")),
+			java.nio.charset.StandardCharsets.UTF_8);
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^version\\s*=\\s*'([^']+)'").matcher(gradle);
+		assertTrue("build.gradle has a version line", m.find());
+		assertEquals(m.group(1), TabWheelPlugin.VERSION);
+	}
+
+	@Test
 	public void reportCarriesTheDiagnosticsAndNothingElse()
 	{
 		String r = BugReport.build(env(), DEFAULTS, Arrays.asList("Tab Wheel", "Compact Orbs", "GPU", "Bank Tags", "Key Remapping"),

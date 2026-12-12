@@ -55,7 +55,8 @@ public class TabWheelPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(TabWheelPlugin.class);
 	static final String NAME = "Tab Wheel";
-	static final String VERSION = "1.0.0";
+	/** Shown in bug reports; raise it with every Plugin Hub update (BugReportTest keeps it equal to build.gradle). */
+	static final String VERSION = "1.1.0";
 
 	static final String SIDE_BUTTON_HINT =
 		"Tab Wheel: to use a side mouse button, switch off \"Block extra mouse buttons\" in RuneLite's settings.";
