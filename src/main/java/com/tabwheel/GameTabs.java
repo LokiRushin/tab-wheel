@@ -1,7 +1,5 @@
 package com.tabwheel;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -31,13 +29,9 @@ public final class GameTabs
 		}
 	}
 
-	/** By top-level interface id. Rows are in {@link Tab} order (STONE0..13 / ICON0..13). */
-	private static final Map<Integer, Layout> LAYOUTS = new HashMap<>();
-
-	static
-	{
-		// Resizable modern ("bottom line").
-		LAYOUTS.put(InterfaceID.TOPLEVEL_PRE_EOC, new Layout(
+	// One per top-level interface. Rows are in {@link Tab} order (STONE0..13 / ICON0..13).
+	// Resizable modern ("bottom line").
+	private static final Layout PRE_EOC = new Layout(
 			new int[]{InterfaceID.ToplevelPreEoc.STONE0, InterfaceID.ToplevelPreEoc.STONE1, InterfaceID.ToplevelPreEoc.STONE2,
 				InterfaceID.ToplevelPreEoc.STONE3, InterfaceID.ToplevelPreEoc.STONE4, InterfaceID.ToplevelPreEoc.STONE5,
 				InterfaceID.ToplevelPreEoc.STONE6, InterfaceID.ToplevelPreEoc.STONE7, InterfaceID.ToplevelPreEoc.STONE8,
@@ -49,9 +43,9 @@ public final class GameTabs
 				InterfaceID.ToplevelPreEoc.ICON9, InterfaceID.ToplevelPreEoc.ICON10, InterfaceID.ToplevelPreEoc.ICON11,
 				InterfaceID.ToplevelPreEoc.ICON12, InterfaceID.ToplevelPreEoc.ICON13},
 			// the round map's draw area (old ComponentID RESIZABLE_VIEWPORT_BOTTOM_LINE_MINIMAP_DRAW_AREA)
-			InterfaceID.ToplevelPreEoc.MINIMAP));
-		// Resizable classic.
-		LAYOUTS.put(InterfaceID.TOPLEVEL_OSRS_STRETCH, new Layout(
+			InterfaceID.ToplevelPreEoc.MINIMAP);
+	// Resizable classic.
+	private static final Layout OSRS_STRETCH = new Layout(
 			new int[]{InterfaceID.ToplevelOsrsStretch.STONE0, InterfaceID.ToplevelOsrsStretch.STONE1, InterfaceID.ToplevelOsrsStretch.STONE2,
 				InterfaceID.ToplevelOsrsStretch.STONE3, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelOsrsStretch.STONE5,
 				InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelOsrsStretch.STONE8,
@@ -63,9 +57,9 @@ public final class GameTabs
 				InterfaceID.ToplevelOsrsStretch.ICON9, InterfaceID.ToplevelOsrsStretch.ICON10, InterfaceID.ToplevelOsrsStretch.ICON11,
 				InterfaceID.ToplevelOsrsStretch.ICON12, InterfaceID.ToplevelOsrsStretch.ICON13},
 			// old ComponentID RESIZABLE_VIEWPORT_MINIMAP_DRAW_AREA
-			InterfaceID.ToplevelOsrsStretch.MINIMAP));
-		// Fixed.
-		LAYOUTS.put(InterfaceID.TOPLEVEL, new Layout(
+			InterfaceID.ToplevelOsrsStretch.MINIMAP);
+	// Fixed.
+	private static final Layout FIXED = new Layout(
 			new int[]{InterfaceID.Toplevel.STONE0, InterfaceID.Toplevel.STONE1, InterfaceID.Toplevel.STONE2,
 				InterfaceID.Toplevel.STONE3, InterfaceID.Toplevel.STONE4, InterfaceID.Toplevel.STONE5,
 				InterfaceID.Toplevel.STONE6, InterfaceID.Toplevel.STONE7, InterfaceID.Toplevel.STONE8,
@@ -77,9 +71,9 @@ public final class GameTabs
 				InterfaceID.Toplevel.ICON9, InterfaceID.Toplevel.ICON10, InterfaceID.Toplevel.ICON11,
 				InterfaceID.Toplevel.ICON12, InterfaceID.Toplevel.ICON13},
 			// old ComponentID FIXED_VIEWPORT_MINIMAP_DRAW_AREA
-			InterfaceID.Toplevel.MINIMAP));
-		// Mobile-style top-level (601): stones/icons as the RM prototype had them; never hidden by TabHider.
-		LAYOUTS.put(InterfaceID.TOPLEVEL_OSM, new Layout(
+			InterfaceID.Toplevel.MINIMAP);
+	// Mobile-style top-level (601): stones/icons as the RM prototype had them; never hidden by TabHider.
+	private static final Layout OSM = new Layout(
 			new int[]{InterfaceID.ToplevelOsm.STONE0, InterfaceID.ToplevelOsm.STONE1, InterfaceID.ToplevelOsm.STONE2,
 				InterfaceID.ToplevelOsm.STONE3, InterfaceID.ToplevelOsm.STONE4, InterfaceID.ToplevelOsm.STONE5,
 				InterfaceID.ToplevelOsm.STONE6, InterfaceID.ToplevelOsm.STONE7, InterfaceID.ToplevelOsm.STONE8,
@@ -90,8 +84,7 @@ public final class GameTabs
 				InterfaceID.ToplevelOsm.ICON6, InterfaceID.ToplevelOsm.ICON7, InterfaceID.ToplevelOsm.ICON8,
 				InterfaceID.ToplevelOsm.ICON9, InterfaceID.ToplevelOsm.ICON10, InterfaceID.ToplevelOsm.ICON11,
 				InterfaceID.ToplevelOsm.ICON12, InterfaceID.ToplevelOsm.ICON13},
-			InterfaceID.ToplevelOsm.MINIMAP));
-	}
+			InterfaceID.ToplevelOsm.MINIMAP);
 
 	private final Client client;
 
@@ -106,9 +99,23 @@ public final class GameTabs
 		this.client = client;
 	}
 
+	/** The current top-level's tab widgets, or null for any other top-level (no boxing or hashing: runs every frame). */
 	private Layout layout()
 	{
-		return LAYOUTS.get(client.getTopLevelInterfaceId());
+		int top = client.getTopLevelInterfaceId();
+		if (top == InterfaceID.TOPLEVEL_PRE_EOC)
+		{
+			return PRE_EOC;
+		}
+		if (top == InterfaceID.TOPLEVEL_OSRS_STRETCH)
+		{
+			return OSRS_STRETCH;
+		}
+		if (top == InterfaceID.TOPLEVEL)
+		{
+			return FIXED;
+		}
+		return top == InterfaceID.TOPLEVEL_OSM ? OSM : null;
 	}
 
 	/** The current top-level interface id (a change means the game rebuilt the tab widgets). */

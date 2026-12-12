@@ -220,6 +220,50 @@ public class TabHiderTest
 	}
 
 	@Test
+	public void hiddenSetIsReusedUntilItChanges()
+	{
+		hider.apply(true);
+		java.util.Set<Tab> first = hider.hidden();
+		assertEquals(EnumSet.allOf(Tab.class), first);
+		hider.apply(true);
+		hider.apply(true);
+		assertTrue("nothing changed: the same set", first == hider.hidden());
+
+		// the game rebuilds one stone and hides it itself: no longer ours
+		Widget fresh = widget(STONES_164[0]);
+		hiddenState.get(fresh)[0] = true;
+		hider.apply(true);
+		java.util.Set<Tab> second = hider.hidden();
+		assertFalse(second.contains(Tab.COMBAT));
+		assertEquals(13, second.size());
+
+		// shown again by the game: hidden by us again
+		hiddenState.get(fresh)[0] = false;
+		hider.apply(true);
+		assertTrue(hider.hidden().contains(Tab.COMBAT));
+
+		// layout switch with one stone the game hides on the new layout
+		when(client.getTopLevelInterfaceId()).thenReturn(InterfaceID.TOPLEVEL_OSRS_STRETCH);
+		hiddenState.get(widgets.get(STONES_161[2]))[0] = true;
+		hider.apply(true);
+		assertEquals(EnumSet.complementOf(EnumSet.of(Tab.QUESTS)), hider.hidden());
+
+		hider.restore();
+		assertTrue(hider.hidden().isEmpty());
+		hider.apply(true);
+		assertEquals(13, hider.hidden().size());
+		hider.apply(false);
+		assertTrue(hider.hidden().isEmpty());
+	}
+
+	@Test(expected = UnsupportedOperationException.class)
+	public void hiddenSetIsReadOnly()
+	{
+		hider.apply(true);
+		hider.hidden().clear();
+	}
+
+	@Test
 	public void wantFalseRestores()
 	{
 		hider.apply(true);

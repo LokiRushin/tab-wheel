@@ -67,7 +67,8 @@ public final class WheelController implements WheelInput.Controller
 
 	private volatile List<Tab> slices = Collections.emptyList();
 	private volatile Set<Tab> hiddenByUs = Collections.emptySet();
-	private volatile Snapshot snap = new Snapshot(false, false, new boolean[Tab.values().length], null, null, 0, 0);
+	private Set<Tab> lastHiddenGiven; // client thread
+	private volatile Snapshot snap = new Snapshot(false, false, new boolean[Tab.ALL.length], null, null, 0, 0);
 
 	public WheelController(Client client, ClientThread clientThread, TabWheelConfig config, GameTabs gameTabs,
 		TabHistory history, LongSupplier clockMs)
@@ -94,8 +95,8 @@ public final class WheelController implements WheelInput.Controller
 		int panel = gameTabs.openPanel();
 		history.onPanel(panel);
 		Set<Tab> ours = hiddenByUs;
-		boolean[] usable = new boolean[Tab.values().length];
-		for (Tab t : Tab.values())
+		boolean[] usable = new boolean[Tab.ALL.length];
+		for (Tab t : Tab.ALL)
 		{
 			usable[t.ordinal()] = gameTabs.usable(t, ours);
 		}
@@ -135,9 +136,14 @@ public final class WheelController implements WheelInput.Controller
 		return reportHistory;
 	}
 
-	/** Called every frame; only stores a new set when it changed. */
+	/** Called every frame; only stores a new set when it changed. The set passed must not be changed afterwards. */
 	public void setHiddenByUs(Set<Tab> tabs)
 	{
+		if (tabs == lastHiddenGiven)
+		{
+			return; // TabHider hands out the same set until it changes
+		}
+		lastHiddenGiven = tabs;
 		if (tabs.equals(hiddenByUs))
 		{
 			return;

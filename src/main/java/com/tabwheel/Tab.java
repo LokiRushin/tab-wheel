@@ -24,7 +24,8 @@ public enum Tab
 	EMOTES("Emotes", SpriteID.TAB_EMOTES),
 	MUSIC("Music", SpriteID.TAB_MUSIC);
 
-	private static final Tab[] ALL = values();
+	/** values() once; shared, never modify. */
+	static final Tab[] ALL = values();
 
 	private final String label;
 	private final int defaultSprite;

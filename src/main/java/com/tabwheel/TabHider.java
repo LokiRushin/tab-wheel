@@ -21,6 +21,9 @@ public final class TabHider
 	private static final int ROW = 1000;
 	private final Map<Integer, Widget> ours = new HashMap<>();
 	private int top = -1;
+	/** {@link #hidden()}'s answer, rebuilt only after {@code ours} changed. */
+	private Set<Tab> hiddenTabs = Collections.emptySet();
+	private boolean hiddenStale;
 
 	public TabHider(GameTabs gameTabs)
 	{
@@ -50,16 +53,20 @@ public final class TabHider
 				}
 			}
 			ours.clear();
+			hiddenStale = true;
 			top = now;
 		}
 		// forget widgets the game replaced (relog, hop): a rebuilt one the game hid itself is not ours
-		ours.entrySet().removeIf(e -> current(e.getKey()) != e.getValue());
+		if (ours.entrySet().removeIf(e -> current(e.getKey()) != e.getValue()))
+		{
+			hiddenStale = true;
+		}
 		if (!gameTabs.hideableLayout())
 		{
 			return;
 		}
 		boolean fixed = gameTabs.fixedLayout();
-		for (Tab t : Tab.values())
+		for (Tab t : Tab.ALL)
 		{
 			if (!fixed)
 			{
@@ -82,7 +89,7 @@ public final class TabHider
 		{
 			return gameTabs.component(key - ROW); // the same object, whatever sprite the game gives it later
 		}
-		Tab t = Tab.values()[key / 2];
+		Tab t = Tab.ALL[key / 2];
 		return key % 2 == 0 ? gameTabs.stone(t) : gameTabs.icon(t);
 	}
 
@@ -92,25 +99,30 @@ public final class TabHider
 		{
 			w.setHidden(true);
 			ours.put(key, w);
+			hiddenStale = true;
 		}
 	}
 
-	/** Tabs whose button (stone) we are hiding now; the game still offers those. */
+	/**
+	 * Tabs whose button (stone) we are hiding now; the game still offers those. Read-only; the same instance until
+	 * the hidden set changes.
+	 */
 	public Set<Tab> hidden()
 	{
-		if (ours.isEmpty())
+		if (hiddenStale)
 		{
-			return Collections.emptySet();
-		}
-		Set<Tab> out = EnumSet.noneOf(Tab.class);
-		for (Integer key : ours.keySet())
-		{
-			if (key < ROW && key % 2 == 0)
+			hiddenStale = false;
+			Set<Tab> out = EnumSet.noneOf(Tab.class);
+			for (Integer key : ours.keySet())
 			{
-				out.add(Tab.values()[key / 2]);
+				if (key < ROW && key % 2 == 0)
+				{
+					out.add(Tab.ALL[key / 2]);
+				}
 			}
+			hiddenTabs = out.isEmpty() ? Collections.emptySet() : Collections.unmodifiableSet(out);
 		}
-		return out;
+		return hiddenTabs;
 	}
 
 	/** Whether we are currently hiding any tab buttons or icons (client thread). */
@@ -160,5 +172,6 @@ public final class TabHider
 			}
 		}
 		ours.clear();
+		hiddenStale = true;
 	}
 }
