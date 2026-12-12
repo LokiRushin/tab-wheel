@@ -28,6 +28,9 @@ public class WheelInputTest
 		boolean block = true;
 		boolean typing;
 		final List<String> calls = new ArrayList<>();
+		/** Set by a test: end() notes whether that input's lock was held when it was called. */
+		Object input;
+		Boolean endUnderInputLock;
 
 		@Override
 		public boolean enabled()
@@ -74,6 +77,10 @@ public class WheelInputTest
 		@Override
 		public void end(int x, int y)
 		{
+			if (input != null)
+			{
+				endUnderInputLock = Thread.holdsLock(input);
+			}
 			calls.add("end " + x + "," + y);
 		}
 
@@ -516,6 +523,18 @@ public class WheelInputTest
 		in.mousePressed(p);
 		verify(p, never()).consume();
 		assertTrue(c.calls.isEmpty());
+	}
+
+	@Test
+	public void keyReleaseEndsTheHoldOutsideTheInputLock()
+	{
+		c.input = in;
+		c.keybind = new Keybind(KeyEvent.VK_F5, 0);
+		in.keyPressed(key(KeyEvent.KEY_PRESSED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1000));
+		in.keyReleased(key(KeyEvent.KEY_RELEASED, KeyEvent.VK_F5, KeyEvent.CHAR_UNDEFINED, 0, 1100));
+		in.tick(1200);
+		assertEquals(Boolean.FALSE, c.endUnderInputLock);
+		assertEquals(List.of("begin 0,0", "end 0,0"), c.calls);
 	}
 
 	@Test

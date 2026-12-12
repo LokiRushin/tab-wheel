@@ -97,22 +97,33 @@ public final class WheelInput extends MouseAdapter implements KeyListener
 	 * Client tick: settles a key release that no auto-repeat press followed. Some systems (X11 without detectable
 	 * auto-repeat) send release + press pairs while a key is held, so a key release only ends the hold once no
 	 * press of the same key came right after it.
+	 *
+	 * The controller is called after this input's lock is released: on the client thread {@code end} runs the tab's
+	 * game script inline, and mouse moves on the AWT thread must not wait for that.
 	 */
-	public synchronized void tick(long nowMs)
+	public void tick(long nowMs)
 	{
-		if (!pendingRelease)
+		int x;
+		int y;
+		synchronized (this)
 		{
-			return;
-		}
-		pendingTicks++;
-		if (nowMs - pendingWhen >= REPEAT_GAP_MS || pendingTicks >= MAX_PENDING_TICKS)
-		{
+			if (!pendingRelease)
+			{
+				return;
+			}
+			pendingTicks++;
+			if (nowMs - pendingWhen < REPEAT_GAP_MS && pendingTicks < MAX_PENDING_TICKS)
+			{
+				return;
+			}
 			pendingRelease = false;
 			keyHeld = false;
 			heldKey = null;
 			swallowTyped = false;
-			c.end(pendingX, pendingY);
+			x = pendingX;
+			y = pendingY;
 		}
+		c.end(x, y);
 	}
 
 	// ------------------------------------------------------------------ mouse
